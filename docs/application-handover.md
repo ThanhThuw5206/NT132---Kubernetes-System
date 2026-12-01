@@ -1,3 +1,5 @@
+> ⚠️ **LEGACY — phiếu bàn giao hướng mesh/service cũ** (entry/caller/target, mTLS, AuthorizationPolicy). Không còn là trọng tâm. Định hướng hiện tại: Bookinfo là app nền cho [UC01/UC02/UC03](../usecases/README.md); phần TV2 ở [tv2-runbook.md](tv2-runbook.md) và [tv2-giai-thich.md](tv2-giai-thich.md).
+
 # Thông tin ứng dụng do TV2 bàn giao
 
 TV2 tự chọn mã nguồn hoặc ứng dụng phù hợp, kiểm tra giấy phép, ghim phiên bản và triển khai manifest trong apps/. TV1 dùng thông tin bàn giao để kiểm tra gateway và load balancer. TV3 dùng cùng thông tin để thiết lập quan sát và policy.

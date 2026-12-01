@@ -1,3 +1,5 @@
+> ⚠️ **LEGACY (hướng mesh/service cũ).** Định hướng hiện tại là 5 UC chức năng lõi Kubernetes → dùng [runbook-k8s-usecases.md](runbook-k8s-usecases.md). File này giữ làm lịch sử; một số link nội bộ (tv3-test-matrix, tests/service|security README) đã bị gỡ.
+
 # TV3 · Hướng dẫn thực hiện
 
 Cập nhật **07/11/2026**. Mục tiêu là kiểm chứng **DNS Service → selector → EndpointSlice → Pod** và phân biệt thiếu backend với lỗi quyền truy cập. TV3 phụ trách NET01, Istio nền, Prometheus/Kiali, NetworkPolicy SEC03 và bài selector SVC04; phối hợp kiểm tra Service, mTLS, quyền viewer và frontend public. TV1 giữ hạ tầng/Rancher/LB; TV2 giữ ứng dụng/Service/route và luật Istio.

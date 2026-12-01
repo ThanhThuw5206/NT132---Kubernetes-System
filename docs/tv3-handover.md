@@ -1,3 +1,5 @@
+> ⚠️ **LEGACY (hướng mesh/service cũ).** Định hướng hiện tại là 5 UC chức năng lõi Kubernetes → dùng [runbook-k8s-usecases.md](runbook-k8s-usecases.md). File này giữ làm lịch sử; một số link nội bộ (tv3-test-matrix, tests/service|security README) đã bị gỡ.
+
 # TV3 · Nhận source, đầu vào và bàn giao
 
 Cập nhật **07/11/2026**. Nhánh bàn giao `tv3/istio-network`, source nền `17aaed9`, gồm phần tích hợp Bookinfo và bộ tài liệu TV3 đã gộp. Người nhận ghi commit thực tế sau khi lấy mã. Xem [trạng thái đã kiểm tra](evidence/TV3-status.md); file này là checklist nhận việc, chưa phải ký nhận hay nghiệm thu cloud.

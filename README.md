@@ -1,8 +1,17 @@
 # NT132 · Kubernetes System
 
+> ⚠️ **ĐỊNH HƯỚNG HIỆN TẠI (đã đổi):** đồ án tập trung chứng minh **5 chức năng lõi của Kubernetes** (rolling update, self-healing, HPA, StatefulSet/PVC, CronJob), **không** còn lấy service mesh/bảo mật làm trọng tâm. App nền vẫn là Bookinfo; UC04/UC05 thêm PostgreSQL + CronJob (namespace `shop-db`).
+> - Thao tác & nghiệm thu 5 UC: [docs/runbook-k8s-usecases.md](docs/runbook-k8s-usecases.md)
+> - Manifest + sơ đồ: [usecases/](usecases/) · [usecases/diagrams/](usecases/diagrams/)
+> - Phần TV2 (UC01 rolling update · UC02 self-healing · UC03 HPA): [docs/tv2-runbook.md](docs/tv2-runbook.md), bằng chứng trong [docs/evidence/](docs/evidence/)
+>
+> **Tiến độ TV2 (25/11/2026):** UC01 ✅ · UC02 ✅ · UC03 scale-up ✅ · UC03 scale-down đang hoàn tất (xem [TV2-status](docs/evidence/TV2-status.md)).
+>
+> *(Đặc tả use case & hướng dẫn demo bản đầy đủ nhóm giữ riêng ngoài repo.)* Phần Istio/mTLS/NetworkPolicy/observability và các nhật ký cũ bên dưới là **lịch sử giai đoạn trước**, giữ để tham chiếu — không phải trọng tâm nghiệm thu nữa.
+
 **Thông số ứng dụng do TV2 quyết định — đã chốt ứng dụng Bookinfo.** Xem [apps/bookinfo](apps/bookinfo/README.md), [runbook TV2](docs/tv2-runbook.md) và [phiếu bàn giao](docs/application-handover.md). APP_NAMESPACE, ENTRY_SERVICE, CALLER_SERVICE, TARGET_SERVICE, SERVICE_PORT và các token viết hoa trong ví dụ cần thay bằng giá trị thực trước khi chạy; bản điền sẵn cho Bookinfo nằm tại `apps/bookinfo/application.bookinfo.json`. Với đường dẫn, /APP_PATH và /TEST_PATH là ký hiệu cả path, thay bằng đường dẫn thật có một dấu / đầu. Các dòng mô tả chức năng của ứng dụng là tiêu chí kiểm thử cần đối chiếu với lựa chọn của TV2.
 
-Đồ án quản trị mạng với cụm Kubernetes tự dựng trên ba VM Compute Engine. Nhóm dùng ứng dụng do TV2 tự chọn — **Bookinfo từ release Istio đã ghim (1.30.7)** — để kiểm chứng Kubernetes Service, kết hợp Rancher, Istio và Calico.
+Đồ án quản trị mạng với cụm Kubernetes tự dựng trên ba VM Compute Engine. Nhóm dùng ứng dụng mẫu **Bookinfo** làm app nền để chứng minh **các chức năng lõi của Kubernetes** (xem banner trên), chạy trên cụm kubeadm + Calico, quản trị bằng Rancher. (Istio vẫn cài sẵn nhưng không phải trọng tâm.)
 
 ## Cấu trúc thư mục
 
@@ -11,22 +20,19 @@
 | infra/gcp/ | VPC, VM, firewall, IP và cloud load balancer. TV1. |
 | cluster/bootstrap/ | Cấu hình runtime, kubeadm và hướng dẫn join. TV1 cùng hai worker owner. |
 | cluster/calico/ | CNI và cấu hình mạng Pod. TV3. |
+| **usecases/** | **Manifest + sơ đồ 5 UC chức năng lõi Kubernetes (ĐỊNH HƯỚNG HIỆN TẠI).** |
 | apps/ | Manifest và tài liệu ứng dụng mẫu theo release đã ghim; `apps/bookinfo/` là ứng dụng đã chốt. TV2. |
 | src/ | Source mẫu được nhóm lựa chọn, kèm nguồn và giấy phép. TV2. |
 | mesh/istio/ | Cài Istio, gateway, route, mTLS và phân quyền. TV2/TV3. |
 | network/policies/ | Kubernetes NetworkPolicy và ma trận nguồn/đích. TV3. |
 | management/rancher/ | Helm values, ingress riêng và DNS nội bộ của Rancher. TV1. |
 | observability/ | Prometheus, Kiali và hướng dẫn tạo traffic. TV3. |
-| tests/service/ | Kiểm thử DNS, selector, EndpointSlice và NodePort. Cả nhóm. |
-| tests/security/ | Các ca đối chứng, Istio và NetworkPolicy. Cả nhóm. |
+| tests/service/ | *(Legacy — hướng mesh cũ)* manifest kiểm thử DNS/selector/EndpointSlice; README đã gỡ. |
+| tests/security/ | *(Legacy — hướng mesh cũ)* ca đối chứng Istio/NetworkPolicy; README đã gỡ. |
 | scripts/ | Script thao tác có phạm vi rõ ràng và hướng dẫn chạy. |
 | docs/ | Kế hoạch, hướng dẫn, inventory và bằng chứng đã loại thông tin nhạy cảm. |
 
 Repository đã có Terraform tạo ba VM, script bootstrap kubeadm/Calico, Helm values cho Rancher/Istio và script dashboard. Theo cập nhật của TV1 ngày 05/11/2026, cụm ba node đã được kiểm chứng Ready, Kubernetes Service/DNS hoạt động và Rancher hiển thị đủ ba node Active. Xác nhận inventory hiện có với TV1 trước khi tạo tài nguyên. Ứng dụng do TV2 lựa chọn: **Bookinfo**, với manifest/config trong `apps/bookinfo/`, [inventory](apps/bookinfo/service-inventory.md) và [runbook TV2](docs/tv2-runbook.md).
-
-**Tiến độ đối chiếu ngày 07/11/2026:** TV2 đã deploy baseline và ghi kết quả kỹ thuật APP01/SVC01–03 trong [nhật ký 06/11](docs/evidence/TV2-baseline-20261106.md), đưa lên GitHub tại `8260fc9`. Sau đó TV3 đã cài Istio/Prometheus/Kiali, bật injection/route, thử NodePort hai worker, policy và Service cùng các lượt phục hồi; xem [TV3-status](docs/evidence/TV3-status.md). Còn chờ kiểm tra chéo độc lập của các thành viên, viewer và frontend LB. Nhật ký baseline là lịch sử trước mesh; không apply lại namespace injection disabled hoặc dựng lại cụm đang có. Cả ba VM đã được xác nhận TERMINATED lúc 00:06:38 ngày 07/11 trong bằng chứng TV3.
-
-**Phiên mesh TV2 10/11/2026:** trên cụm đã tích hợp, TV2 tự chạy APP01 qua gateway (HTTP 200, 9 sao) và luật phân quyền — SEC01 mTLS STRICT (hai nguồn 200) rồi SEC02 AuthorizationPolicy (reviews 200 / productpage 403, có log RBAC `rbac_access_denied`), sau đó gỡ luật phục hồi baseline và tắt VM. Nhật ký: [TV2-mesh-20261110](docs/evidence/TV2-mesh-20261110.md). Lượt mang tên TV2, vẫn chờ TV1/TV3 kiểm tra chéo. **TV2 đã bàn giao thông số NodePort 30080 cho TV1 làm cloud LB (PUB01)** tại [infra/public-access.md](infra/public-access.md) — gateway `istio-ingressgateway` NodePort 80→30080, hai worker wk-01/wk-02, health check TCP 30080; PUB01 chờ TV1 dựng LB và test từ ngoài VPC.
 
 **Bắt đầu tại [hướng dẫn triển khai cloud](docs/deploy-cloud.md)**: có từng lệnh chạy tại Cloud Shell, VM và Windows, kiểm tra sau mỗi giai đoạn, lịch năm ngày và cách dọn tài nguyên. Đây là nguồn hướng dẫn thao tác cho bộ config hiện tại; không chạy xen kẽ lệnh tạo hạ tầng trong tài liệu cũ.
 
@@ -38,6 +44,13 @@ Phần Bookinfo chuẩn bị trên laptop ngày 06/11 có source upstream kèm h
 
 ## Tài liệu bắt đầu
 
+**Định hướng hiện tại (5 UC chức năng lõi Kubernetes):**
+- [Runbook thao tác & nghiệm thu 5 UC](docs/runbook-k8s-usecases.md)
+- [Manifest 5 UC](usecases/README.md) · [Sơ đồ UML/architecture](usecases/diagrams/README.md)
+- [Runbook TV2 (UC01/UC02/UC03)](docs/tv2-runbook.md) · [Giải thích & bảo vệ TV2](docs/tv2-giai-thich.md)
+- [Bằng chứng TV2: trạng thái + từng UC](docs/evidence/TV2-status.md)
+
+**Hạ tầng & vận hành (vẫn dùng chung):**
 - [Triển khai cloud từng bước](docs/deploy-cloud.md)
 - [Runbook hằng ngày: IAM, bật/tắt VM, Rancher và làm tiếp](docs/bat-tat-lab.md)
 - [Thêm TV2/TV3, phân quyền và bàn giao công việc](docs/them-thanh-vien.md)
@@ -45,13 +58,10 @@ Phần Bookinfo chuẩn bị trên laptop ngày 06/11 có source upstream kèm h
 - [TV2: runbook triển khai Kubernetes Service (Bookinfo)](docs/tv2-runbook.md)
 - [TV2: ứng dụng Bookinfo — nguồn, giấy phép và bảng kê Service](apps/bookinfo/README.md)
 - [TV2: trạng thái công việc và bằng chứng](docs/evidence/TV2-status.md)
-- [TV2: nhật ký phiên deploy baseline 06/11](docs/evidence/TV2-baseline-20261106.md)
-- [TV2: nhật ký phiên mesh APP01/SEC01/SEC02 10/11](docs/evidence/TV2-mesh-20261110.md)
 - [TV2 → TV1: bàn giao NodePort → Cloud LB (PUB01)](infra/public-access.md)
 - [TV2: giải thích công việc để ôn và bảo vệ](docs/tv2-giai-thich.md)
 - [TV3: hướng dẫn laptop, công cụ và thực hiện trên cloud](docs/tv3-runbook.md)
 - [TV3: quyền truy cập, đầu vào và bàn giao cho nhóm](docs/tv3-handover.md)
-- [TV3: ma trận kiểm thử và bằng chứng](docs/tv3-test-matrix.md)
 - [TV3: trạng thái, kết quả đã kiểm tra và việc còn chờ](docs/evidence/TV3-status.md)
 - [Hướng dẫn TV1](docs/tv1-setup.md)
 - [Inventory mẫu](docs/inventory.example.md)

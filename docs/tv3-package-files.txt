@@ -21,9 +21,7 @@ docs/bat-tat-lab.md
 docs/them-thanh-vien.md
 docs/tv2-runbook.md
 docs/evidence/TV2-status.md
-docs/evidence/TV2-baseline-20261106.md
 docs/tv3-runbook.md
-docs/tv3-test-matrix.md
 docs/tv3-handover.md
 docs/tv3-package-files.txt
 docs/evidence/TV3-status.md

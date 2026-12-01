@@ -1,0 +1,18 @@
+# UC01 — Cập nhật ứng dụng mà vẫn duy trì dịch vụ (Rolling Update)
+# Patch chiến lược rollingUpdate cho Deployment productpage-v1 của Bookinfo.
+# Áp dụng:  kubectl -n bookinfo patch deploy productpage-v1 --patch-file uc01-rolling-update-patch.yaml
+#
+# Ý nghĩa các tham số:
+#   replicas: 3          -> có nhiều bản sao để thấy rõ "thay dần từng Pod".
+#   maxUnavailable: 0    -> KHÔNG được để Pod sẵn sàng tụt xuống dưới mức mong muốn
+#                           => dịch vụ không gián đoạn trong lúc cập nhật.
+#   maxSurge: 1          -> tạo thêm tối đa 1 Pod mới trước khi gỡ Pod cũ.
+#   minReadySeconds: 10  -> Pod mới phải Ready và ổn định 10s mới được tính là khả dụng.
+spec:
+  replicas: 3
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0

@@ -1,0 +1,107 @@
+# UC04 — Giữ dữ liệu khi Pod cơ sở dữ liệu được tạo lại (StatefulSet + PVC)
+# PostgreSQL chạy bằng StatefulSet, dữ liệu nằm trên PersistentVolume cấp qua
+# volumeClaimTemplates. Khi Pod bị xóa/tạo lại, nó gắn lại ĐÚNG ổ đĩa cũ -> dữ liệu còn.
+#
+# Namespace shop-db TẮT Istio injection: đây là UC về chức năng lõi Kubernetes,
+# không dùng service mesh, để Pod DB không bị chèn sidecar.
+#
+# Yêu cầu: cụm phải có một StorageClass cấp phát động (ở đây dùng "local-path").
+#   Kiểm tra:  kubectl get storageclass
+#   Nếu trống, cài local-path-provisioner (xem hướng dẫn demo UC04).
+#
+# Áp dụng:  kubectl apply -f uc04-postgres-statefulset.yaml
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-db
+  labels:
+    istio-injection: disabled
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-secret
+  namespace: shop-db
+type: Opaque
+stringData:
+  # Mật khẩu lab — KHÔNG dùng cho production, đừng chụp lên slide.
+  POSTGRES_USER: "shop"
+  POSTGRES_PASSWORD: "Nt132Demo!"
+  POSTGRES_DB: "shop"
+---
+# Headless Service: cho StatefulSet một tên DNS ổn định (postgres-0.postgres...).
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: shop-db
+  labels:
+    app: postgres
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: shop-db
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - name: postgres
+              containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+          env:
+            # Đặt PGDATA vào thư mục con để tránh xung đột với lost+found trên PV.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 1Gi
