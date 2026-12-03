@@ -19,12 +19,12 @@
 ---
 
 ## TV1 · cp-01 · Hạ tầng
-- [ ] **Sửa firewall mở cổng 10250 node→node** để metrics-server chạy chuẩn. Hiện chỉ mở từ cp-01 → phải **ghim metrics-server lên cp-01** như workaround (xem ghi chú trong [TV2-UC03-hpa.md](evidence/TV2-UC03-hpa.md)).
-- [ ] **Đưa 2 điều kiện nền (cài tay ngày 03/12) vào script/tài liệu dựng cụm** để cụm tái dựng được:
+- [x] **Sửa firewall mở cổng 10250 node→node**; đã cập nhật luật cloud `nt132-kubelet` và Terraform, `kubectl top nodes` trả số liệu cả ba node.
+- [x] **Đưa 2 điều kiện nền vào script/tài liệu dựng cụm**; đã chạy script trên cp-01 ngày 03/12:
   - metrics-server (cho UC03) — kèm cờ `--kubelet-insecure-tls` + ghim cp-01.
   - StorageClass `local-path` (cho UC04) — `local-path-provisioner`.
-- [ ] **Chạy đối chứng độc lập** (tái hiện các UC) để ký nhận kiểm tra chéo.
-- [ ] Phần báo cáo/slide: hạ tầng (kubeadm, Calico, 3 VM, firewall).
+- [x] **Chạy đối chứng độc lập** cả 10 ca; xem [evidence/TV1-crosscheck-20261203.md](evidence/TV1-crosscheck-20261203.md). Thành viên phụ trách xác nhận tên người ký trong file evidence riêng.
+- [x] Phần báo cáo và nội dung slide hạ tầng (kubeadm, Calico, 3 VM, firewall): [tv1-ha-tang-bao-cao-slide.md](tv1-ha-tang-bao-cao-slide.md).
 
 ## TV2 · wk-01 · UC01, UC02, UC03
 - [x] Chạy thật UC01/UC02/UC03 + ghi bằng chứng (xong, đã push git).

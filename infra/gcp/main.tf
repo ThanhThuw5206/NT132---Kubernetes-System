@@ -101,7 +101,7 @@ resource "google_compute_firewall" "api" {
 resource "google_compute_firewall" "kubelet" {
   name        = "nt132-kubelet"
   network     = google_compute_network.lab.id
-  source_tags = ["nt132-cp"]
+  source_tags = ["nt132-node"]
   target_tags = ["nt132-node"]
   allow {
     protocol = "tcp"
