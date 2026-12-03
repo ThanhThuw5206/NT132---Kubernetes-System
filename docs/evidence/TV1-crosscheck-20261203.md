@@ -28,3 +28,5 @@ Ba node `Ready`. Firewall `nt132-kubelet` đã đổi `sourceTags` thành `nt132
 | CJ02 | CronJob có lịch `0 1 * * *`, múi giờ `Asia/Ho_Chi_Minh`. | Giữ CronJob gốc. |
 
 Các log là output chép trực tiếp từ cp-01. Việc đối chứng này xác nhận kỹ thuật; thành viên phụ trách vẫn cần xác nhận tên người ký trong file evidence của họ theo quy ước nhóm.
+
+Review sau đối chứng: phát hiện `minReadySeconds` và chiến lược RollingUpdate của ca RU01 còn tồn tại sau bước dọn đầu tiên. Đã khôi phục theo manifest Bookinfo: `minReadySeconds=0` (giá trị mặc định), `maxSurge=25%`, `maxUnavailable=25%`, replica vẫn là 1. Script đối chứng được bổ sung cleanup khi thoát để tránh lặp lại lỗi này.

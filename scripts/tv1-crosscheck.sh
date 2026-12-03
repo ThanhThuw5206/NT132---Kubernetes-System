@@ -11,7 +11,26 @@ k get nodes -o wide
 k -n bookinfo get deploy productpage-v1 -o wide
 ORIGINAL_IMAGE="$(k -n bookinfo get deploy productpage-v1 -o jsonpath='{.spec.template.spec.containers[?(@.name=="productpage")].image}')"
 ORIGINAL_REPLICAS="$(k -n bookinfo get deploy productpage-v1 -o jsonpath='{.spec.replicas}')"
+ORIGINAL_MIN_READY="$(k -n bookinfo get deploy productpage-v1 -o jsonpath='{.spec.minReadySeconds}')"
+ORIGINAL_MIN_READY="${ORIGINAL_MIN_READY:-0}"
+ORIGINAL_STRATEGY="$(k -n bookinfo get deploy productpage-v1 -o jsonpath='{.spec.strategy}')"
 echo "Original image=$ORIGINAL_IMAGE replicas=$ORIGINAL_REPLICAS"
+if k -n bookinfo get hpa productpage >/dev/null 2>&1 || k -n bookinfo get deploy load-generator >/dev/null 2>&1; then
+  die 'Existing HPA or load generator: inspect and clean up before cross-check.'
+fi
+cleanup() {
+  local result=$?
+  trap - EXIT
+  k -n bookinfo delete -f usecases/uc03-load-generator.yaml --ignore-not-found || true
+  k -n bookinfo delete -f usecases/uc03-hpa.yaml --ignore-not-found || true
+  if [[ -n "${JOB:-}" ]]; then k -n shop-db delete job "$JOB" --ignore-not-found || true; fi
+  k -n bookinfo set image deploy/productpage-v1 "productpage=$ORIGINAL_IMAGE" || true
+  k -n bookinfo scale deploy/productpage-v1 --replicas="$ORIGINAL_REPLICAS" || true
+  k -n bookinfo patch deploy productpage-v1 --type=merge \
+    -p "{\"spec\":{\"strategy\":$ORIGINAL_STRATEGY,\"minReadySeconds\":$ORIGINAL_MIN_READY}}" || true
+  exit "$result"
+}
+trap cleanup EXIT
 
 section 'RU01 rolling update'
 k -n bookinfo patch deploy productpage-v1 --patch-file usecases/uc01-rolling-update-patch.yaml
