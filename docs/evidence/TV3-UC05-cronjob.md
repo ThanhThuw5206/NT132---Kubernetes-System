@@ -2,6 +2,8 @@
 
 > Phần theo phân công: **TV3**. Chạy theo [runbook-k8s-usecases.md §7](../runbook-k8s-usecases.md). Manifest: [../../usecases/uc05-cronjob.yaml](../../usecases/uc05-cronjob.yaml). «include» UC04 (đọc dữ liệu PostgreSQL).
 
+**Đối chứng kỹ thuật TV1 (CJ01/CJ02):** [biên bản và log ngày 03/12/2026](TV1-crosscheck-20261203.md). TV3 vẫn cần tự chạy và ký tên; TV1 cần xác nhận chữ ký kiểm tra chéo.
+
 | Trường | Giá trị |
 |---|---|
 | UC / ca | UC05 / K8S-CJ01, K8S-CJ02 |

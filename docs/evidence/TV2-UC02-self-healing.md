@@ -2,6 +2,8 @@
 
 > Chạy theo [tv2-runbook.md §2](../tv2-runbook.md). Dán output thật vào các khối trống. Mẫu trường đầy đủ: [templates/test-result-k8s.md](templates/test-result-k8s.md).
 
+**Đối chứng kỹ thuật TV1 (SH01/SH02):** [biên bản và log ngày 03/12/2026](TV1-crosscheck-20261203.md). SH01 đạt ở lần thử `SIGTERM`; chữ ký cá nhân vẫn cần TV1 xác nhận.
+
 | Trường | Giá trị |
 |---|---|
 | UC / ca | UC02 / K8S-SH01, K8S-SH02 |

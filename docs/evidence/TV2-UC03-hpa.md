@@ -2,6 +2,8 @@
 
 > Chạy theo [tv2-runbook.md §3](../tv2-runbook.md). Dán output thật vào các khối trống. Mẫu trường đầy đủ: [templates/test-result-k8s.md](templates/test-result-k8s.md).
 
+**Đối chứng kỹ thuật TV1 (HPA01/HPA02):** [biên bản và log ngày 03/12/2026](TV1-crosscheck-20261203.md). Chữ ký cá nhân của người kiểm tra chéo vẫn cần TV1 xác nhận.
+
 | Trường | Giá trị |
 |---|---|
 | UC / ca | UC03 / K8S-HPA01, K8S-HPA02 |

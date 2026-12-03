@@ -2,6 +2,8 @@
 
 > Phần theo phân công: **TV3**. Chạy theo [runbook-k8s-usecases.md §6](../runbook-k8s-usecases.md). Manifest: [../../usecases/uc04-postgres-statefulset.yaml](../../usecases/uc04-postgres-statefulset.yaml).
 
+**Đối chứng kỹ thuật TV1 (ST01/ST02):** [biên bản và log ngày 03/12/2026](TV1-crosscheck-20261203.md). TV3 vẫn cần tự chạy và ký tên; TV1 cần xác nhận chữ ký kiểm tra chéo.
+
 | Trường | Giá trị |
 |---|---|
 | UC / ca | UC04 / K8S-ST01, K8S-ST02 |

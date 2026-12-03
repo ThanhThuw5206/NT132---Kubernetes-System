@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NT132 — Hạ tầng TV1</title>
+<style>
+  :root{font-family:Arial,sans-serif;color:#10233d;background:#dce4ee}*{box-sizing:border-box}
+  body{margin:0}.slide{width:min(100vw,1280px);min-height:720px;margin:24px auto;padding:64px 80px;background:#f8fafc;box-shadow:0 12px 38px #20304733;page-break-after:always}
+  .cover{background:#10233d;color:white;display:flex;flex-direction:column;justify-content:center}
+  h1{font-size:58px;margin:0 0 24px}h2{font-size:42px;margin:0 0 36px}p,li{font-size:27px;line-height:1.4}ul{padding-left:34px}li{margin:18px 0}.sub{color:#c7d9ef}.cols{display:grid;grid-template-columns:1fr 1fr;gap:42px}.card{border-left:8px solid #148aa1;padding:8px 22px;background:#eaf3f8}.small{font-size:18px;color:#41556b;margin-top:48px}
+  @media print{@page{size:13.333in 7.5in;margin:0}body{background:white}.slide{width:13.333in;height:7.5in;min-height:0;margin:0;box-shadow:none;break-after:page}}
+</style>
+<section class="slide cover"><h1>Hạ tầng Kubernetes</h1><p class="sub">NT132 · Phần trình bày TV1</p><p>Ba VM Google Cloud · kubeadm · Calico</p></section>
+<section class="slide"><h2>Ba VM tạo thành một cụm</h2><div class="cols"><div class="card"><p><strong>cp-01</strong><br>10.20.0.10<br>Control plane</p></div><div class="card"><p><strong>wk-01 và wk-02</strong><br>10.20.0.11–12<br>Chạy workload</p></div></div><p>VPC: 10.20.0.0/24. Calico cấp mạng Pod 10.244.0.0/16 qua VXLAN.</p><p class="small">Nguồn: infra/gcp/main.tf; cluster/calico/installation.yaml</p></section>
+<section class="slide"><h2>Quy trình dựng cụm</h2><ul><li>Terraform tạo VPC, địa chỉ nội bộ, VM và firewall.</li><li>Script cài containerd, kubelet, kubeadm và kubectl.</li><li>kubeadm khởi tạo cp-01, sau đó hai worker join.</li><li>Calico kết nối Pod giữa các node; kiểm tra ba node Ready.</li></ul><p class="small">Nguồn: scripts/01-prepare-node.sh, 02-init-control-plane.sh, 03-install-calico.sh</p></section>
+<section class="slide"><h2>Firewall và điều kiện nền</h2><div class="cols"><div><h3>Luồng mạng</h3><p>IAP TCP 22 cho SSH. API TCP 6443 trong cụm. Kubelet TCP 10250 node đến node. VXLAN UDP 4789.</p></div><div><h3>Hai addon cho UC</h3><p>metrics-server cấp CPU cho HPA. StorageClass local-path cấp PVC cho PostgreSQL.</p></div></div><p class="small">Nguồn: infra/gcp/main.tf; scripts/10-install-usecase-prerequisites.sh</p></section>
+<section class="slide"><h2>Kết quả kiểm tra TV1</h2><ul><li>Ba node Ready; metrics-server và local-path-provisioner Available.</li><li><code>kubectl top nodes</code> trả CPU và RAM cho cả ba node.</li><li>Đã đối chứng kỹ thuật 10 ca của 5 UC trên cụm thật.</li></ul><p class="small">Nguồn: docs/evidence/TV1-crosscheck-20261203.md. Chữ ký cá nhân của thành viên vẫn cần xác nhận.</p></section>
+</html>

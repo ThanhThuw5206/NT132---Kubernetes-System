@@ -26,7 +26,8 @@
 - [x] **Chạy đối chứng kỹ thuật** cả 10 ca qua Codex trên cp-01; xem [evidence/TV1-crosscheck-20261203.md](evidence/TV1-crosscheck-20261203.md).
 - [ ] **Ký chéo chính thức:** TV1 xác nhận các lần chạy, rồi điền người kiểm tra chéo và ngày giờ vào evidence UC01–UC05; log tự động chưa thay chữ ký cá nhân.
 - [x] Đã viết phần báo cáo và **nội dung** slide hạ tầng (kubeadm, Calico, 3 VM, firewall): [tv1-ha-tang-bao-cao-slide.md](tv1-ha-tang-bao-cao-slide.md).
-- [ ] Đưa nội dung TV1 vào deck slide tổng của nhóm và duyệt bản cuối; deck chung chưa có trong repo.
+- [x] Deck trình bày TV1 riêng: [tv1-slides.html](tv1-slides.html) (mở trong trình duyệt, in ra PDF nếu cần).
+- [ ] Chèn các slide TV1 vào deck tổng và duyệt bản cuối; deck chung chưa có trong repo.
 
 ## TV2 · wk-01 · UC01, UC02, UC03
 - [x] Chạy thật UC01/UC02/UC03 + ghi bằng chứng (xong, đã push git).
