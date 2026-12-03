@@ -34,19 +34,15 @@ ls usecases/
 
 ### 2.2. metrics-server (cho UC03)
 ```bash
-k apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
-k -n kube-system patch deployment metrics-server --type=json \
-  -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
-k -n kube-system rollout status deploy/metrics-server
+bash scripts/10-install-usecase-prerequisites.sh
 ```
-**Verify:** `k top nodes` và `k -n bookinfo top pods` ra số CPU/memory (không lỗi).
+Script cài metrics-server v0.9.1 với `--kubelet-insecure-tls`, ghim trên cp-01 và thêm toleration control plane; đồng thời cài `local-path` v0.0.30. Chạy sau khi ba node Ready và Terraform firewall đã áp dụng. **Verify:** `k top nodes` và `k -n bookinfo top pods` ra số CPU/memory (không lỗi).
 
 ### 2.3. StorageClass local-path (cho UC04)
 ```bash
-k get storageclass                    # nếu đã có SC cấp phát động -> bỏ qua
-k apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.30/deploy/local-path-storage.yaml
+k get storageclass local-path
 ```
-**Verify:** `k get sc` thấy `local-path`.
+**Verify:** `k get sc` thấy `local-path`; provisioner `local-path-storage` Available. Nếu dùng cluster cũ, chạy lại script ở §2.2 (kubectl apply là lặp lại được).
 
 ---
 

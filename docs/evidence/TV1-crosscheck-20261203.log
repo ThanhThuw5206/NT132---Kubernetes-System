@@ -1,0 +1,145 @@
+
+=== Baseline | 2026-12-03 14:33:27 UTC ===
+NAME                                                         STATUS   ROLES           AGE   VERSION    INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION   CONTAINER-RUNTIME
+cp-01                                                        Ready    control-plane   28d   v1.35.10   10.20.0.10    <none>        Ubuntu 24.04.5 LTS   7.0.0-1014-gcp   containerd://2.2.1
+wk-01   Ready    <none>          28d   v1.35.10   10.20.0.11    <none>        Ubuntu 24.04.5 LTS   7.0.0-1014-gcp   containerd://2.2.1
+wk-02   Ready    <none>          28d   v1.35.10   10.20.0.12    <none>        Ubuntu 24.04.5 LTS   7.0.0-1018-gcp   containerd://2.2.1
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS    IMAGES                                                              SELECTOR
+productpage-v1   1/1     1            1           26d   productpage   registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.3   app=productpage,version=v1
+Original image=registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.3 replicas=1
+
+=== RU01 rolling update | 2026-12-03 14:33:27 UTC ===
+deployment.apps/productpage-v1 patched
+Waiting for deployment "productpage-v1" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "productpage-v1" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "productpage-v1" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "productpage-v1" rollout to finish: 2 of 3 updated replicas are available...
+deployment "productpage-v1" successfully rolled out
+deployment.apps/productpage-v1 image updated
+Waiting for deployment "productpage-v1" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+deployment "productpage-v1" successfully rolled out
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS    IMAGES                                                              SELECTOR
+productpage-v1   3/3     3            3           26d   productpage   registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.2   app=productpage,version=v1
+NAME                              READY   STATUS        RESTARTS        AGE   IP              NODE                                                         NOMINATED NODE   READINESS GATES
+productpage-v1-86bbb558b8-l8jc4   2/2     Terminating   1 (7m52s ago)   85m   10.244.95.21    wk-01   <none>           <none>
+productpage-v1-ff85bb9cc-dlg82    2/2     Running       0               60s   10.244.26.127   wk-02   <none>           <none>
+productpage-v1-ff85bb9cc-rsn2r    2/2     Running       0               25s   10.244.95.22    wk-01   <none>           <none>
+productpage-v1-ff85bb9cc-t75xl    2/2     Running       0               91s   10.244.95.29    wk-01   <none>           <none>
+
+=== RU02 rollback | 2026-12-03 14:35:34 UTC ===
+deployment.apps/productpage-v1 image updated
+NAME                              READY   STATUS             RESTARTS   AGE
+productpage-v1-76cb5bd9f4-j7pks   1/2     ImagePullBackOff   0          20s
+productpage-v1-ff85bb9cc-dlg82    2/2     Running            0          80s
+productpage-v1-ff85bb9cc-rsn2r    2/2     Running            0          45s
+productpage-v1-ff85bb9cc-t75xl    2/2     Running            0          111s
+deployment.apps/productpage-v1 rolled back
+deployment "productpage-v1" successfully rolled out
+deployment.apps/productpage-v1 image updated
+deployment.apps/productpage-v1 scaled
+Waiting for deployment spec update to be observed...
+Waiting for deployment "productpage-v1" rollout to finish: 3 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "productpage-v1" rollout to finish: 1 old replicas are pending termination...
+deployment "productpage-v1" successfully rolled out
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS    IMAGES                                                              SELECTOR
+productpage-v1   1/1     1            1           26d   productpage   registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.3   app=productpage,version=v1
+
+=== SH01 liveness restart | 2026-12-03 14:36:21 UTC ===
+20e8f883-492f-4a8e-9fa8-50df97b4d5f3 restarts=0
+error: Internal error occurred: Internal error occurred: error executing command in container: failed to exec in container: failed to start exec "3bac96920107c5f1f9b4749ad2cf2449583d35a7e2217a62a5f3b745893b89d3": OCI runtime exec failed: exec failed: unable to start container process: exec: "kill": executable file not found in $PATH
+20e8f883-492f-4a8e-9fa8-50df97b4d5f3 restarts=0
+
+=== SH02 ReplicaSet replaces pod | 2026-12-03 14:36:41 UTC ===
+pod "productpage-v1-86bbb558b8-wmr9b" deleted from bookinfo namespace
+Waiting for deployment "productpage-v1" rollout to finish: 0 of 1 updated replicas are available...
+Waiting for deployment "productpage-v1" rollout to finish: 0 of 1 updated replicas are available...
+deployment "productpage-v1" successfully rolled out
+NAME                              READY   STATUS    RESTARTS   AGE   IP             NODE                                                         NOMINATED NODE   READINESS GATES
+productpage-v1-86bbb558b8-82mm4   2/2     Running   0          30s   10.244.95.34   wk-01   <none>           <none>
+
+=== HPA01 scale up | 2026-12-03 14:37:12 UTC ===
+horizontalpodautoscaler.autoscaling/productpage created
+NAME          REFERENCE                   TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: <unknown>/50%   1         5         0          0s
+deployment.apps/load-generator created
+deployment.apps/load-generator scaled
+NAME          REFERENCE                   TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: <unknown>/50%   1         5         1          21s
+NAME          REFERENCE                   TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 10%/50%   1         5         1          41s
+NAME          REFERENCE                   TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 153%/50%   1         5         2          62s
+HPA01 PASS: replicas=4
+
+=== HPA02 scale down | 2026-12-03 14:38:14 UTC ===
+deployment.apps "load-generator" deleted from bookinfo namespace
+NAME          REFERENCE                   TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 153%/50%   1         5         4          82s
+NAME          REFERENCE                   TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 130%/50%   1         5         4          102s
+NAME          REFERENCE                   TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 61%/50%   1         5         5          2m3s
+NAME          REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 5%/50%   1         5         5          2m23s
+NAME          REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 4%/50%   1         5         5          2m43s
+NAME          REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 4%/50%   1         5         5          3m4s
+NAME          REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 4%/50%   1         5         5          3m24s
+NAME          REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 4%/50%   1         5         5          3m44s
+NAME          REFERENCE                   TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+productpage   Deployment/productpage-v1   cpu: 4%/50%   1         5         5          4m5s
+HPA02 PASS: replicas=1
+horizontalpodautoscaler.autoscaling "productpage" deleted from bookinfo namespace
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+productpage-v1   1/1     1            1           26d
+
+=== ST01 and ST02 persistent data and PVC | 2026-12-03 14:41:17 UTC ===
+partitioned roll out complete: 1 new pods have been updated...
+count before=3 volume=pvc-6a2a4294-db62-4bbd-8cee-951aec32cf38
+pod "postgres-0" deleted from shop-db namespace
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+pod/postgres-0 condition met
+count after=3 volume=pvc-6a2a4294-db62-4bbd-8cee-951aec32cf38
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-6a2a4294-db62-4bbd-8cee-951aec32cf38   1Gi        RWO            local-path     <unset>                 78m   Filesystem
+
+NAME                          READY   STATUS      RESTARTS   AGE   IP             NODE                                                         NOMINATED NODE   READINESS GATES
+pod/postgres-0                1/1     Running     0          14s   10.244.95.33   wk-01   <none>           <none>
+pod/report-manual-001-nzh9n   0/1     Completed   0          70m   <none>         wk-01   <none>           <none>
+
+=== CJ01 and CJ02 scheduled job | 2026-12-03 14:41:35 UTC ===
+NAME                 SCHEDULE    TIMEZONE           SUSPEND   ACTIVE   LAST SCHEDULE   AGE   CONTAINERS   IMAGES        SELECTOR
+daily-sales-report   0 1 * * *   Asia/Ho_Chi_Minh   False     0        <none>          70m   report       postgres:16   <none>
+0 1 * * * Asia/Ho_Chi_Minh
+job.batch/tv1-crosscheck-1796308895 created
+job.batch/tv1-crosscheck-1796308895 condition met
+[2026-12-03 14:41:36 UTC] Bắt đầu tổng hợp doanh thu ngày...
+ngay | so_don | doanh_thu
+2026-12-03 | 3 | 435000
+(1 row)
+[2026-12-03 14:41:36 UTC] Hoàn tất báo cáo.
+job.batch "tv1-crosscheck-1796308895" deleted from shop-db namespace
+
+=== Complete | 2026-12-03 14:41:40 UTC ===

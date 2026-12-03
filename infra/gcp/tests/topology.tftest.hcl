@@ -18,6 +18,10 @@ run "private_bootstrap" {
     condition     = google_compute_firewall.iap.source_ranges == toset(["35.235.240.0/20"])
     error_message = "SSH must use IAP sources."
   }
+  assert {
+    condition     = google_compute_firewall.kubelet.source_tags == toset(["nt132-node"]) && google_compute_firewall.kubelet.target_tags == toset(["nt132-node"])
+    error_message = "Every lab node must reach kubelet on every lab node."
+  }
 }
 
 run "public_application" {

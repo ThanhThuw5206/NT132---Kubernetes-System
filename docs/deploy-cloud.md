@@ -21,7 +21,7 @@ Bạn tự cài containerd, kubeadm, kubelet, Kubernetes và các thành phần 
 | Dashboard | Rancher xem tài nguyên; Kiali xem mesh; Prometheus lấy metrics. |
 | Cloud LB | Tùy chọn, mặc định tắt; external passthrough TCP port 30080 đến hai worker. |
 
-Tổng boot disk là **110 GB trên cloud**. Laptop chỉ cần Git, Google Cloud CLI, trình duyệt và bản source; không cần VM local. Đây là cụm lab một control plane, không HA. Rancher đặt cùng cụm kubeadm là lựa chọn thực nghiệm, không tuyên bố đây là cấu hình hosting được SUSE chứng nhận. Prometheus/Kiali lấy từ addon lab của Istio; chưa có lưu metrics lâu dài, backup tự động hoặc StorageClass cho dữ liệu ứng dụng.
+Tổng boot disk là **110 GB trên cloud**. Laptop chỉ cần Git, Google Cloud CLI, trình duyệt và bản source; không cần VM local. Đây là cụm lab một control plane, không HA. Rancher đặt cùng cụm kubeadm là lựa chọn thực nghiệm, không tuyên bố đây là cấu hình hosting được SUSE chứng nhận. Prometheus/Kiali lấy từ addon lab của Istio; chưa có lưu metrics lâu dài hoặc backup tự động. StorageClass `local-path` phục vụ UC04, lưu trên đĩa node và không bảo vệ dữ liệu nếu mất node.
 
 VM có external IP phục vụ tải package/image, nhưng không có luật mở SSH trực tiếp từ Internet. SSH dùng IAP. Firewall giới hạn API server và kubelet trong cụm. Không mở Rancher/Kiali công khai. Cấu hình mặc định dùng 8 GiB mỗi VM để có dư địa cho dashboard và mesh; theo dõi RAM sau khi TV2 đưa ứng dụng vào. Google Cloud tính phí VM, disk, external IP, traffic và LB nếu bật. Tạo budget alert trong Billing trước khi triển khai; alert không tự dừng chi phí.
 
@@ -134,6 +134,21 @@ kubectl get tigerastatus
 Phải thấy đủ ba node Ready, CoreDNS Running, Calico Available. Node NotReady trước khi cài CNI là trạng thái dự kiến. Giữ taint control plane, không đưa ứng dụng lên cp-01 để chữa thiếu tài nguyên. Nếu join thất bại, kiểm tra `sudo journalctl -u kubelet -n 80 --no-pager` trên worker và kết nối API nội bộ; không chạy `kubeadm reset` tùy tiện.
 
 Tên Kubernetes Node của worker trên GCE có thể là tên đầy đủ `wk-01.<zone>.c.<project>.internal`. Đây không phải lỗi join. Script nhận diện ba node theo InternalIP 10.20.0.10–12; không cần reset hoặc đổi hostname. Bài test Service gán label `nt132.lab/worker` cho hai worker trước khi đặt Pod lên đúng máy.
+
+### Điều kiện nền cho UC03 và UC04 — TV1
+
+Terraform mở TCP 10250 giữa các VM có tag `nt132-node` để metrics-server đọc kubelet trên cả ba node. Trên Cloud Shell, chạy `terraform plan` và xem thay đổi firewall trước `terraform apply`; trên cp-01 sau khi ba node Ready:
+
+```bash
+cd ~/NT132---Kubernetes-System
+bash scripts/10-install-usecase-prerequisites.sh
+kubectl -n kube-system get deployment metrics-server -o wide
+kubectl -n local-path-storage get deployment local-path-provisioner
+kubectl get storageclass local-path
+kubectl top nodes
+```
+
+Script ghim metrics-server lên cp-01 với toleration, thêm `--kubelet-insecure-tls` cho chứng chỉ kubelet của lab, và cài local-path-provisioner. Nếu `kubectl top nodes` chưa có số ngay sau rollout, chờ metrics API thu mẫu rồi thử lại. Kiểm tra pod metrics-server ở cp-01, provisioner Available, và cả ba node xuất hiện trong `top nodes` trước khi chạy HPA/StatefulSet.
 
 ## 6. Kiểm chứng mạng và Kubernetes Service trước dashboard
 
