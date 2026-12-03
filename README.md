@@ -68,7 +68,7 @@ Phần Bookinfo chuẩn bị trên laptop ngày 06/11 có source upstream kèm h
 
 ## Làm việc với Git
 
-Branch khởi tạo là `tv1/project-setup`. Mỗi thành viên tạo branch riêng từ commit nhóm thống nhất, ví dụ `tv2/kubernetes-service` hoặc `tv3/istio-network`.
+Branch tích hợp và branch mặc định của nhóm là `main`. Mỗi thành viên cập nhật `main`, tạo branch riêng cho phần việc của mình, ví dụ `tv2/kubernetes-service` hoặc `tv3/istio-network`, rồi mở pull request về `main`. Không push trực tiếp lên `main`.
 
 Phần mạng/quan sát/kiểm thử TV3 được bàn giao tại branch `tv3/istio-network`, phát triển từ `17aaed9`. Phần ứng dụng/Service TV2 phát triển tại branch `tv2/kubernetes-service`, tách từ `tv3/istio-network` nên đã gồm đủ hạ tầng TV1 và nền mesh/mạng TV3. Các thành viên lấy đúng branch và ghi `git rev-parse HEAD` vào inventory/evidence; xem phiếu bàn giao để nhận việc và chạy lại các kiểm tra.
 
