@@ -1,6 +1,15 @@
-# Bookinfo · Ứng dụng TV2 chọn và cấu hình tích hợp local
+# Bookinfo · Ứng dụng nền cho các UC chức năng lõi Kubernetes (TV2)
 
-TV2 chọn **Bookinfo** từ samples Istio `1.30.7`, đồng bộ [versions.env](../../config/versions.env). App kiểm chứng Service → selector → EndpointSlice → Pod qua `productpage → reviews-v2 → ratings`, đồng thời productpage gọi details. Cập nhật 06/11/2026 chuẩn bị trên laptop; chưa deploy/nghiệm thu cloud.
+TV2 chọn **Bookinfo** từ samples Istio `1.30.7`, đồng bộ [versions.env](../../config/versions.env). Trong định hướng hiện tại, Bookinfo là **app nền** để chứng minh **chức năng của Kubernetes**, không phải để test service mesh:
+
+| Dùng cho | Service dùng | Vì sao hợp |
+|---|---|---|
+| **UC01** rolling update + rollback | `productpage` | là trang khách truy cập trực tiếp — kịch bản "website bán hàng cập nhật" |
+| **UC02** self-healing | `productpage` | đã có `livenessProbe /health` sẵn → minh họa kubelet restart & ReplicaSet |
+| **UC03** autoscaling (HPA) | `productpage` | đã có `resources.requests.cpu=100m` → HPA tính được %CPU |
+
+> UC04 (PostgreSQL StatefulSet) và UC05 (CronJob) **không** dùng Bookinfo — xem [../../usecases/](../../usecases/).
+> Phần cấu hình mesh/mTLS/AuthorizationPolicy/NetworkPolicy của Bookinfo (file `application.bookinfo.json`, renderer `render-application.py`) thuộc **hướng cũ**, giữ lại làm tham chiếu, không dùng cho 5 UC hiện tại.
 
 ## Source và chuẩn bị workload
 
@@ -10,37 +19,21 @@ Source upstream tại [upstream](upstream/), kèm Apache-2.0 và checksum/proven
 python3 scripts/prepare-bookinfo.py
 ```
 
-Lệnh xác minh source/hash rồi sinh thư mục mới `.generated/bookinfo-*`; không tải package, gọi Kubernetes hoặc apply. Thêm `--check` nếu chỉ muốn xác minh mà chưa sinh output. `namespace-baseline.json` tắt injection; `workloads.json` chứa Service/SA/Deployment, probes/tài nguyên lab; `preparation.json` là metadata. Chỉ hai file đầu là resource. Không cần tải full release Istio để lấy app; TV3 cài Istio nền qua Helm riêng.
+Lệnh xác minh source/hash rồi sinh thư mục mới `.generated/bookinfo-*`; không tải package, không gọi Kubernetes, không apply. Thêm `--check` để chỉ xác minh. `namespace-baseline.json` tạo namespace `bookinfo`; `workloads.json` chứa Service/ServiceAccount/Deployment kèm probes `/health` và `resources` — chính là nền cho UC01/UC02/UC03.
 
-Image dự kiến giữ registry/tag upstream: `registry.istio.io/release/examples-bookinfo-*:1.20.3`. Đây là tag nguồn, **chưa phải digest/imageID runtime**. TV2 điền tag/imageID, Pod UID, Service/EndpointSlice và kết quả thật vào [inventory](service-inventory.md) sau deploy. Giữ reviews-v2 một replica cho cạnh ratings, reviews-v1/v3 bằng 0. Probes/resources là cấu hình lab cần theo dõi, không chứng minh runtime đã đủ tài nguyên.
+Image giữ registry/tag upstream: `registry.istio.io/release/examples-bookinfo-*:1.20.3` (ví dụ `examples-bookinfo-productpage-v1:1.20.3`). UC01 đổi qua lại tag `1.20.3`/`1.20.2` để minh họa phát hành phiên bản.
 
-## Config mesh và policy
-
-[application.bookinfo.json](application.bookinfo.json) là config thiết kế cho [renderer](../../scripts/render-application.py), có thể render trực tiếp trên laptop:
+## Triển khai nhanh (nếu cụm chưa có Bookinfo)
 
 ```bash
-python3 scripts/tv3.py render apps/bookinfo/application.bookinfo.json
+BOOKINFO_GEN="$(python3 scripts/prepare-bookinfo.py)"
+kubectl -n bookinfo apply -f "$BOOKINFO_GEN/namespace-baseline.json"
+kubectl -n bookinfo apply -f "$BOOKINFO_GEN/workloads.json"
+kubectl -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
 ```
 
-| Trường | Giá trị / phạm vi |
-|---|---|
-| Namespace | bookinfo; baseline tắt injection, sau mesh Ready mới bật/rollout |
-| Entry / Service port | productpage:9080 |
-| Gateway paths | Exact /productpage, /login, /logout, /api/v1/products; prefix /static/, /api/v1/products/; không route toàn bộ / |
-| Target Service / Pod port | ratings:9080 / TCP 9080 |
-| Target labels | app=ratings |
-| Caller / ServiceAccount | app=reviews / bookinfo-reviews |
-| API được phép | **GET /ratings/0**, cùng ID 0 của website /productpage |
-| Nguồn đối chứng | productpage-v1, SA bookinfo-productpage, gọi thẳng ratings |
+Sau đó làm UC01/UC02/UC03 theo [runbook TV2](../../docs/tv2-runbook.md) và [runbook chung](../../docs/runbook-k8s-usecases.md).
 
-Renderer hỗ trợ `public_http_matches` tường minh; `public_path_prefix` là fallback cho config cũ không có trường này. Route website không mở thêm quyền vào ratings: AuthorizationPolicy chỉ cho principal reviews GET đúng path. [Productpage](https://raw.githubusercontent.com/istio/istio/1.30.7/samples/bookinfo/src/productpage/productpage.py) dùng ID 0; [reviews](https://raw.githubusercontent.com/istio/istio/1.30.7/samples/bookinfo/src/reviews/reviews-application/src/main/java/application/rest/LibertyRestEndpoint.java) chuyển ID đó tới ratings.
+## Bảng kê Service/Pod (số đo lịch sử)
 
-## Luồng bàn giao
-
-1. TV1 giao cụm Ready/quyền/context; TV3/TV2 kiểm tra NET01 trên Calico hiện có.
-2. TV2 deploy baseline không injection từ output chuẩn bị, chứng minh website/DNS/HTTP/endpoint; TV1 review.
-3. TV3 cài Istio/gateway/Prometheus/Kiali; TV2 bật injection, rollout app, áp route và kiểm tra app/proxy Ready.
-4. TV2 chạy Service/STRICT/AuthorizationPolicy từng lớp/phục hồi; TV3 quan sát/NetworkPolicy/selector lab/kiểm tra chéo.
-5. Điền inventory/[phiếu app](../../docs/application-handover.md), lưu evidence thật và người chạy lại.
-
-Lệnh, công cụ app/debug container có curl + getent, native proxy Ready và rollback ở [runbook TV2](../../docs/tv2-runbook.md). Không lấy cố định 2/2 làm tiêu chí proxy; không apply nguyên output renderer hoặc chạy cloud khi chỉ chuẩn bị local.
+[service-inventory.md](service-inventory.md) còn giữ số đo runtime từ giai đoạn mesh trước (ClusterIP, UID, imageID) — là **dữ liệu lịch sử** để tham chiếu digest/image, không phải trạng thái hiện hành.

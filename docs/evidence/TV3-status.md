@@ -125,7 +125,7 @@ Gói source chốt trước khi nhận update TV2 ở `.generated/tv3-cloud-setu
 
 ## 9. Nhận cập nhật TV2 và kiểm tra tương thích · 07/11/2026
 
-Đã fetch GitHub và merge fast-forward `2782c61 → 8260fc95574166d8edd9b7dbc3f555004032af38` vào **nhánh local `tv3/istio-network`**. Commit TV2 mới chỉ đổi README, inventory, TV2-status và thêm [nhật ký baseline TV2](TV2-baseline-20261106.md); không đổi script, manifest, image, port, selector, ServiceAccount hoặc config ứng dụng. Source của các lượt cloud mục 7–8 vẫn giữ đúng commit/hash lịch sử, không thay bằng HEAD sau merge.
+Đã fetch GitHub và merge fast-forward `2782c61 → 8260fc95574166d8edd9b7dbc3f555004032af38` vào **nhánh local `tv3/istio-network`**. Commit TV2 mới chỉ đổi README, inventory, TV2-status và thêm nhật ký baseline TV2 *(đã gỡ bỏ khi TV2 làm lại theo UC mới)*; không đổi script, manifest, image, port, selector, ServiceAccount hoặc config ứng dụng. Source của các lượt cloud mục 7–8 vẫn giữ đúng commit/hash lịch sử, không thay bằng HEAD sau merge.
 
 Khi khôi phục phần TV3 chưa commit có **một xung đột nội dung ở inventory**: TV2 điền baseline trước mesh, TV3 điền sau injection/cuối phiên. Đã giữ nguyên toàn bộ số đo TV3, thêm lịch sử/nguồn TV2; bốn ClusterIP trùng khớp. Pod UID/IP được ghi riêng theo từng mốc. Đã hòa giải trạng thái cũ “chờ TV3 cài Istio” trong README/TV2-status, đánh dấu nhật ký baseline là lịch sử để tránh apply namespace injection disabled lên cụm hiện có. Nhật ký mới đã được thêm vào allowlist đóng gói; không tự ký nhận kiểm tra chéo cho thành viên khác.
 

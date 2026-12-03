@@ -1,0 +1,41 @@
+@startuml NT132-UseCase-K8s
+' Render: dán vào https://www.plantuml.com/plantuml  hoặc dùng extension PlantUML trong VS Code
+' Sơ đồ Use Case — 5 UC chứng minh CHỨC NĂNG LÕI của Kubernetes (không phải service mesh).
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam shadowing false
+skinparam linetype ortho
+
+actor "Kỹ sư DevOps" as Dev
+actor "Đội vận hành" as Ops
+
+rectangle "Kubernetes System (kubeadm v1.35 · Calico · Rancher · 3 VM Google Cloud)" {
+  usecase "UC01\nCập nhật app không gián đoạn\n(rolling update + rollback)" as UC1
+  usecase "UC02\nTự phục hồi khi lỗi\n(self-healing)" as UC2
+  usecase "UC03\nTự co giãn theo tải\n(HPA autoscaling)" as UC3
+  usecase "UC04\nGiữ dữ liệu khi tạo lại Pod\n(StatefulSet + PVC)" as UC4
+  usecase "UC05\nChạy báo cáo theo lịch\n(CronJob)" as UC5
+
+  note bottom of UC2
+    Kubernetes (kubelet, các controller)
+    là TÁC NHÂN TỰ ĐỘNG bên trong,
+    không phải actor ngoài.
+  end note
+}
+
+Dev --> UC1
+Dev --> UC3
+Ops --> UC3
+Ops --> UC4
+Ops --> UC5
+
+UC5 ..> UC4 : <<include>>
+
+legend right
+  5 UC = 5 cơ chế tự động của Kubernetes.
+  UC05 «include» UC04: báo cáo đọc dữ liệu PostgreSQL.
+  App nền: Bookinfo (UC01-03) + PostgreSQL/CronJob (UC04-05).
+endlegend
+
+@enduml

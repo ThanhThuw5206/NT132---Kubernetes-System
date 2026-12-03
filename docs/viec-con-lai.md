@@ -1,0 +1,52 @@
+# Việc còn lại của các thành viên — NT132 (5 UC chức năng lõi Kubernetes)
+
+> Cập nhật **03/12/2026**. Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
+>
+> **✅ Về kỹ thuật: cả 5 UC đã chạy ĐẠT trên cụm thật.** Việc còn lại chủ yếu là **ký chéo + báo cáo/slide + dọn điều kiện nền cho cụm tái dựng được.**
+
+## Tình trạng 5 UC
+
+| UC | Chức năng | Phụ trách | Chạy thật | Bằng chứng |
+|---|---|---|---|---|
+| UC01 | Rolling update + rollback | TV2 | ✅ Đạt | [evidence/TV2-UC01-rolling-update.md](evidence/TV2-UC01-rolling-update.md) |
+| UC02 | Self-healing | TV2 | ✅ Đạt | [evidence/TV2-UC02-self-healing.md](evidence/TV2-UC02-self-healing.md) |
+| UC03 | HPA autoscaling | TV2 | ✅ Đạt | [evidence/TV2-UC03-hpa.md](evidence/TV2-UC03-hpa.md) |
+| UC04 | StatefulSet + PVC | TV3 | ✅ Đạt* | [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) |
+| UC05 | CronJob | TV3 | ✅ Đạt* | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
+
+\* UC04/UC05 chạy hộ trên cụm ngày 03/12; **TV3 cần tự chạy lại để ký tên** (xem dưới).
+
+---
+
+## TV1 · cp-01 · Hạ tầng
+- [ ] **Sửa firewall mở cổng 10250 node→node** để metrics-server chạy chuẩn. Hiện chỉ mở từ cp-01 → phải **ghim metrics-server lên cp-01** như workaround (xem ghi chú trong [TV2-UC03-hpa.md](evidence/TV2-UC03-hpa.md)).
+- [ ] **Đưa 2 điều kiện nền (cài tay ngày 03/12) vào script/tài liệu dựng cụm** để cụm tái dựng được:
+  - metrics-server (cho UC03) — kèm cờ `--kubelet-insecure-tls` + ghim cp-01.
+  - StorageClass `local-path` (cho UC04) — `local-path-provisioner`.
+- [ ] **Chạy đối chứng độc lập** (tái hiện các UC) để ký nhận kiểm tra chéo.
+- [ ] Phần báo cáo/slide: hạ tầng (kubeadm, Calico, 3 VM, firewall).
+
+## TV2 · wk-01 · UC01, UC02, UC03
+- [x] Chạy thật UC01/UC02/UC03 + ghi bằng chứng (xong, đã push git).
+- [ ] **Viết phần báo cáo** cho UC01 (rolling update), UC02 (self-healing), UC03 (HPA).
+- [ ] **Làm slide demo** UC01–03 (dàn ý sẵn ở [tv2-giai-thich.md](tv2-giai-thich.md) §6).
+- [ ] **Ôn bảo vệ** — câu hỏi + đáp án ở [tv2-giai-thich.md](tv2-giai-thich.md) §7.
+- [ ] Nhờ TV1/TV3 **chạy lại 6 ca** của mình (RU01/RU02/SH01/SH02/HPA01/HPA02) để ký chéo.
+
+## TV3 · wk-02 · UC04, UC05
+- [ ] **Tự chạy lại UC04 + UC05 để ký tên** (lệnh y hệt trong [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) và [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md)); điền "người chạy" + "kiểm tra chéo".
+- [ ] **Hiểu & bảo vệ được:** vì sao DB phải **StatefulSet** (không Deployment + emptyDir); **PVC/PV** giữ dữ liệu; **CronJob** khác **Job**; ý nghĩa `timeZone`.
+- [ ] **Viết phần báo cáo** cho UC04 (lưu trữ bền vững) và UC05 (chạy theo lịch).
+- [ ] **Làm slide demo** UC04–05.
+
+---
+
+## Cả nhóm (chung)
+- [ ] **Kiểm tra chéo toàn bộ 10 ca** (RU01, RU02, SH01, SH02, HPA01, HPA02, ST01, ST02, CJ01, CJ02) — quy ước: 1 ca chỉ "Đạt" khi người khác tái hiện được.
+- [ ] **Báo cáo + slide tổng** cho 5 UC.
+- [ ] **Hoàn thiện 3 tài liệu deliverable** (đang giữ ngoài repo): đặc tả use case, hướng dẫn demo, prompt/sơ đồ kiến trúc; **render sơ đồ PlantUML/Mermaid ra ảnh** để chèn báo cáo (nguồn: [../usecases/diagrams/](../usecases/diagrams/)).
+
+---
+
+## Quy ước ký nhận
+Một ca đổi sang **Đạt (đã ký chéo)** khi: có lệnh + output thật, có dọn về trạng thái gốc, và **một thành viên khác chạy lại được**. Ghi rõ người chạy, người kiểm tra chéo, ngày giờ vào file evidence tương ứng.

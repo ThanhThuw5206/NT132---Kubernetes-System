@@ -1,0 +1,56 @@
+@startuml NT132-Deployment-K8s-UseCases
+' Render: https://www.plantuml.com/plantuml hoặc extension PlantUML (VS Code).
+' Deployment Architecture — nơi các đối tượng của 5 UC chạy trên cụm 3 VM Google Cloud.
+' Trọng tâm: CHỨC NĂNG LÕI của Kubernetes (các control loop), KHÔNG vẽ mesh/mTLS.
+skinparam shadowing false
+skinparam linetype ortho
+skinparam rectangle {
+  BackgroundColor<<auto>> #E8F3FF
+  BackgroundColor<<pod>> #F3FFE8
+  BackgroundColor<<store>> #FFF3E0
+}
+
+actor "Kỹ sư DevOps\n/ Đội vận hành" as Admin
+
+node "VM1 · cp-01 (10.20.0.10)\nControl Plane · Taint NoSchedule" as CP {
+  rectangle "kube-apiserver :6443" as API
+  rectangle "scheduler · etcd" as SCHED
+  rectangle "kube-controller-manager:\n• Deployment/ReplicaSet controller (UC01, UC02)\n• CronJob controller (UC05)" <<auto>> as KCM
+  rectangle "HPA controller (UC03)\nđọc metrics.k8s.io" <<auto>> as HPAC
+}
+
+node "VM2 · wk-01 (10.20.0.11)\nWorker" as WK1 {
+  rectangle "productpage Pod(s)\nUC01 rollout · UC02 self-heal\nUC03 scale (replica thay đổi)" <<pod>> as PP1
+  rectangle "load-generator Pod\n(UC03 tạo tải)" <<pod>> as LG
+  rectangle "metrics-server Pod\n(cấp CPU cho HPA — UC03)" <<pod>> as MS
+  rectangle "kubelet (UC02: restart container\nfail liveness) · containerd · calico" as KUBELET1
+}
+
+node "VM3 · wk-02 (10.20.0.12)\nWorker" as WK2 {
+  rectangle "productpage Pod(s)\n(trải đều do scheduler)" <<pod>> as PP2
+  rectangle "postgres-0 (StatefulSet, ns shop-db)\nUC04 — gắn PVC ổn định" <<pod>> as PG
+  rectangle "report Pod (Job từ CronJob)\nUC05 — đọc PostgreSQL" <<pod>> as JOB
+  database "PersistentVolume (local-path)\nPVC data-postgres-0 — UC04" <<store>> as PV
+  rectangle "kubelet · containerd · calico" as KUBELET2
+}
+
+Admin --> API : kubectl / Rancher (qua IAP/SSH)
+
+API --> KCM
+API --> HPAC
+HPAC ..> MS : đọc CPU (metrics.k8s.io)
+HPAC ..> PP1 : scale replicas (UC03)
+HPAC ..> PP2 : scale replicas (UC03)
+KCM ..> PP1 : giữ đủ replicas (UC02)\nthay Pod khi rollout (UC01)
+KCM ..> JOB : tạo Job đúng lịch (UC05)
+PG --> PV : mount dữ liệu (UC04)
+JOB ..> PG : SELECT sum(amount) (UC05)
+
+legend bottom
+  Nét đứt = vòng điều khiển tự động (control loop) của Kubernetes.
+  UC01 Deployment · UC02 kubelet+ReplicaSet · UC03 HPA+metrics-server
+  UC04 StatefulSet+PVC+PV · UC05 CronJob->Job
+  Vị trí Pod cụ thể do scheduler quyết định, không cố định.
+endlegend
+
+@enduml

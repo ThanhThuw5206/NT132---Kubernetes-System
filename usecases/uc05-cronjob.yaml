@@ -1,0 +1,38 @@
+# UC05 — Chạy tác vụ tổng hợp báo cáo theo lịch (CronJob)
+# Đến 01:00 giờ Việt Nam mỗi ngày, Kubernetes tạo một Job chạy chương trình
+# tổng hợp doanh thu từ bảng "sales" trong PostgreSQL (UC04).
+#
+# Áp dụng:        kubectl apply -f uc05-cronjob.yaml
+# Chạy thử ngay:  kubectl -n shop-db create job --from=cronjob/daily-sales-report report-manual-001
+# Xem kết quả:    kubectl -n shop-db logs job/report-manual-001
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: daily-sales-report
+  namespace: shop-db
+spec:
+  schedule: "0 1 * * *"            # 01:00 mỗi ngày
+  timeZone: "Asia/Ho_Chi_Minh"    # K8s >= 1.27 (cụm đang chạy v1.35 -> OK)
+  concurrencyPolicy: Forbid       # không chạy chồng nếu lần trước chưa xong
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: report
+              image: postgres:16
+              envFrom:
+                - secretRef:
+                    name: postgres-secret
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  echo "[$(date '+%F %T %Z')] Bắt đầu tổng hợp doanh thu ngày..."
+                  export PGPASSWORD="$POSTGRES_PASSWORD"
+                  psql -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -A -F' | ' \
+                    -c "SELECT current_date AS ngay, count(*) AS so_don, coalesce(sum(amount),0) AS doanh_thu FROM sales;"
+                  echo "[$(date '+%F %T %Z')] Hoàn tất báo cáo."

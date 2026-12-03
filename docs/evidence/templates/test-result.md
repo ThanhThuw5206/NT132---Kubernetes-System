@@ -1,4 +1,6 @@
-# Mẫu kết quả kiểm thử TV3
+# Mẫu kết quả kiểm thử TV3 (hướng mesh cũ)
+
+> ⚠️ Mẫu này hợp các ca mesh/service cũ (NET01/SEC/SVC...). Cho 5 UC chức năng lõi Kubernetes, dùng [test-result-k8s.md](test-result-k8s.md).
 
 Đây là mẫu, chưa phải bằng chứng của một lần chạy. Sao chép sang thư mục mốc tương ứng trước khi điền.
 

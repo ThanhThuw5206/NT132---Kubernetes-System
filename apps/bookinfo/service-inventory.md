@@ -1,10 +1,12 @@
+> ⚠️ **LEGACY — số đo giai đoạn mesh (06–07/11/2026).** Bảng dưới ghi ClusterIP/UID/imageID từ hướng cũ (SVC/mesh). Giữ làm tham chiếu digest/image; **không phải** trạng thái hiện hành. Định hướng hiện tại của TV2: [../../docs/tv2-runbook.md](../../docs/tv2-runbook.md) (UC01 rolling update + UC03 HPA).
+
 # Inventory Bookinfo · thiết kế và số đo runtime
 
 Cập nhật **06/11/2026** từ checkpoint cloud của phiên TV3. Đây là số đo tại một thời điểm sau injection, **trước các bài thay Pod/scale SVC02/SVC03**; tên/UID ratings phía dưới không đại diện cho Pod cuối buổi. Kết quả và trạng thái mới nhất chỉ ghi ở [TV3-status](../../docs/evidence/TV3-status.md). Chưa có thành viên khác chạy lại hoặc ký nhận.
 
 ## Baseline TV2 trước mesh · đã nhận commit `8260fc9`
 
-TV2 ghi nhận phiên 06/11 trên source `2782c61`: namespace injection disabled, website HTTP 200/có 9 sao; SVC01–03 tự chạy, còn chờ kiểm tra chéo. Giữ đầy đủ nhật ký/số đo gốc tại [TV2-baseline-20261106](../../docs/evidence/TV2-baseline-20261106.md); đây là lịch sử trước các phép thử TV3 phía dưới, không phải trạng thái hiện tại để deploy lại.
+TV2 ghi nhận phiên 06/11 trên source `2782c61`: namespace injection disabled, website HTTP 200/có 9 sao; SVC01–03 tự chạy. *(Nhật ký gốc TV2-baseline/TV2-mesh đã gỡ bỏ khi TV2 làm lại theo UC mới.)* Số đo dưới đây là lịch sử, không phải trạng thái hiện tại để deploy lại.
 
 | Mốc TV2 | Số đo lịch sử |
 |---|---|
@@ -73,7 +75,7 @@ Image/tag quan sát của cả bốn app trùng nguồn ghim `registry.istio.io/
 | istio-proxy, cả bốn Pod | `registry.istio.io/release/proxyv2:1.30.7` | `f8f963340f92550b7b67228b0319fba7963a98137bdaace3f593da186427e717` |
 | Debug | Thiết kế `nicolaka/netshoot:v0.14`; chưa có số đo trong checkpoint này | Chưa đo |
 
-ImageID đầy đủ dùng cùng repository như cột image, thay `:tag` bằng `@sha256:DIGEST`. Giữ JSON gốc để kiểm tra lại. Bảng này không đánh giá RAM thực/OOM, không thay bằng chứng policy/phục hồi hoặc kiểm tra chéo theo [ma trận TV3](../../docs/tv3-test-matrix.md).
+ImageID đầy đủ dùng cùng repository như cột image, thay `:tag` bằng `@sha256:DIGEST`. Giữ JSON gốc để kiểm tra lại. Bảng này không đánh giá RAM thực/OOM, không thay bằng chứng nghiệm thu; nghiệm thu hiện tại theo [runbook 5 UC](../../docs/runbook-k8s-usecases.md).
 
 ## Số đo cuối sau thay Pod/scale · 07/11/2026
 

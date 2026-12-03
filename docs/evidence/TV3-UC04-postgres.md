@@ -1,0 +1,57 @@
+# Bằng chứng · UC04 — Giữ dữ liệu khi Pod DB tạo lại (StatefulSet + PVC)
+
+> Phần theo phân công: **TV3**. Chạy theo [runbook-k8s-usecases.md §6](../runbook-k8s-usecases.md). Manifest: [../../usecases/uc04-postgres-statefulset.yaml](../../usecases/uc04-postgres-statefulset.yaml).
+
+| Trường | Giá trị |
+|---|---|
+| UC / ca | UC04 / K8S-ST01, K8S-ST02 |
+| Người chạy / kiểm tra chéo | (chạy trên cp-01) / _chờ_ |
+| Chạy ngày | 2026-12-03 (cp-01) |
+| Namespace | `shop-db` (istio-injection: disabled) |
+| Trạng thái | ✅ Đạt (ST01 + ST02) — chờ kiểm tra chéo |
+
+## Điều kiện nền — StorageClass cấp phát động
+```text
+k get storageclass -> No resources found  => cài local-path-provisioner:
+storageclass.storage.k8s.io/local-path created
+NAME         PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      AGE
+local-path   rancher.io/local-path   Delete          WaitForFirstConsumer   5s
+```
+
+## Triển khai + PVC Bound
+```text
+k apply -f usecases/uc04-postgres-statefulset.yaml
+namespace/shop-db created · secret/postgres-secret created · service/postgres created · statefulset.apps/postgres created
+
+k -n shop-db get pvc,pod -o wide
+persistentvolumeclaim/data-postgres-0   Bound   pvc-6a2a4294-db62-4bbd-8cee-951aec32cf38   1Gi   RWO   local-path
+pod/postgres-0   1/1   Running   0   84s   10.244.95.19   wk-01
+```
+
+## K8S-ST01 + ST02 — dữ liệu bền vững qua lần tạo lại Pod
+```text
+# tạo bảng + 3 dòng:
+CREATE TABLE
+INSERT 0 3
+# đếm TRƯỚC khi xóa:
+ count
+-------
+     3
+
+# xóa Pod -> StatefulSet tạo lại:
+pod "postgres-0" deleted from shop-db namespace
+partitioned roll out complete: 1 new pods have been updated...
+
+# PVC VẪN Bound đúng volume cũ (pvc-6a2a4294...):
+data-postgres-0   Bound   pvc-6a2a4294-db62-4bbd-8cee-951aec32cf38   1Gi   RWO   local-path
+
+# đếm SAU khi xóa -> VẪN = 3 (dữ liệu còn):
+ count
+-------
+     3
+```
+
+## Kết luận
+- K8S-ST01: ✅ **Đạt** — xóa `postgres-0`, tạo lại, `count(*)` giữ nguyên = 3 (dữ liệu không mất).
+- K8S-ST02: ✅ **Đạt** — PVC `data-postgres-0` giữ `Bound` đúng volume `pvc-6a2a4294` qua lần tạo lại Pod.
+- Người kiểm tra chéo + ngày: _chưa điền_

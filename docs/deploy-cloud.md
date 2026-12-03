@@ -1,3 +1,5 @@
+> ⚠️ **Phần dựng hạ tầng/cụm vẫn dùng được.** Phần test theo hướng mesh/service là **LEGACY** → nghiệm thu hiện tại theo [runbook-k8s-usecases.md](runbook-k8s-usecases.md). Một số link nội bộ (tv3-test-matrix, tests/security README) đã bị gỡ.
+
 # Triển khai NT132 trên ba VM Google Cloud
 
 Đây là hướng dẫn chạy bộ config trong repository. Dùng tài liệu này khi thực hành; `tv1-setup.md` và `plan.md` cung cấp phần giải thích và kế hoạch. Không chạy xen kẽ các lệnh tạo hạ tầng thủ công trong tài liệu cũ với Terraform dưới đây.

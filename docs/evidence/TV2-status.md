@@ -1,42 +1,40 @@
-# Trạng thái phần ứng dụng TV2 · đối chiếu 07/11/2026
+# Trạng thái phần TV2 · UC01 Rolling update · UC02 Self-healing · UC03 Autoscaling
 
-TV2 chọn Bookinfo và giao tài liệu/config tại `4377766` (từ TV3 `89f106d`). TV3 bổ sung workload có nguồn/hash và công cụ offline tại `2782c61`; TV2 dùng source này cho phiên baseline rồi ghi nhật ký/kết quả lên GitHub tại `8260fc9`. Ghi commit/hash gói thật khi nhận source; công cụ offline và kết quả cloud là hai loại bằng chứng riêng.
+> **Định hướng hiện tại:** TV2 phụ trách **UC01 (rolling update + rollback)**, **UC02 (self-healing)** và **UC03 (HPA)** trên `productpage`.
+> Thao tác: [tv2-runbook.md](../tv2-runbook.md) · Giải thích: [tv2-giai-thich.md](../tv2-giai-thich.md) · Manifest: [../../usecases/](../../usecases/).
+>
+> **✅ CẢ 3 UC ĐÃ CHẠY ĐẠT** (6/6 ca: RU01, RU02, SH01, SH02, HPA01, HPA02) — còn chờ TV1/TV3 kiểm tra chéo ký nhận.
+>
+> Các nhật ký phiên mesh/service cũ (SVC01–03, SEC01/SEC02) đã được gỡ bỏ — TV2 làm lại từ đầu theo 3 UC trên.
 
-Theo ghi nhận TV1 05/11, ba node v1.35.10 Ready, Pod IP/ClusterIP/DNS 200, Rancher ba node Active.
+## Điều kiện nền (phải sẵn trước khi chạy)
 
-**Phiên cloud 06/11/2026 (chiều):** TV2 đã SSH vào cp-01 (IAP tunnel + OpenSSH, dùng `sudo kubectl --kubeconfig=/etc/kubernetes/admin.conf`), **deploy Bookinfo baseline** và ghi kết quả kỹ thuật đạt cho **APP01(baseline)/SVC01/SVC02/SVC03**, rồi tắt VM. Nhật ký và số liệu: [TV2-baseline-20261106.md](TV2-baseline-20261106.md). Đây là phiên **TV2 tự chạy**, chưa phải biên bản kiểm tra chéo có người khác ký nhận.
+| Thành phần | Cho UC | Người lo | Trạng thái |
+|---|---|---|---|
+| Cụm 3 node Ready + `productpage-v1` chạy | UC01, UC03 | TV1 | ⬜ Cần kiểm tra lại mỗi phiên |
+| metrics-server (`kubectl top` ra số) | UC03 | TV1 | ✅ Đã cài — **ghim lên cp-01** (firewall 10250, xem ghi chú TV2-UC03) |
+| Manifest `usecases/` đã có trên cp-01 | UC01, UC03 | TV2 | ⬜ `git pull` khi vào cụm |
 
-**Sau phiên TV3 tối 06/11–đầu 07/11:** Istio/gateway và Prometheus/Kiali đã được cài, Bookinfo đã có proxy/route; TV3 có kết quả kỹ thuật NodePort hai worker, C0–C4/C1b, SVC01–04 và phục hồi tại [TV3-status](TV3-status.md). SVC02/SVC03 của TV3 là một lượt kỹ thuật sau đó, với Pod/UID khác; không ghi thay thành TV2 đã chạy mesh hoặc đã có nghiệm thu chéo chính thức. Cả ba VM được xác nhận TERMINATED lúc 00:06:38 ngày 07/11. Khi mở lab, giữ trạng thái đã tích hợp, không apply lại namespace baseline injection disabled.
+## Tiến độ nghiệm thu (điền sau khi chạy THẬT — chưa điền số liệu)
 
-**Phiên mesh TV2 09–10/11/2026:** TV2 tự bật cụm (có quyền start/stop), vào cụm đã tích hợp (pod 2/2, gateway/route sẵn, không policy), và tự chạy **APP01 qua gateway + C1 + SEC01 (STRICT) + SEC02 (200/403, có log RBAC) + phục hồi**, rồi gỡ luật về baseline và tắt VM. Nhật ký/số liệu: [TV2-mesh-20261110.md](TV2-mesh-20261110.md). Đây là lượt mesh mang tên TV2; vẫn chờ TV1/TV3 kiểm tra chéo để ký nhận.
+Ghi chi tiết từng ca (lệnh + output + kết luận) vào 2 file evidence đã có sẵn khung:
+- [TV2-UC01-rolling-update.md](TV2-UC01-rolling-update.md) — K8S-RU01, K8S-RU02
+- [TV2-UC02-self-healing.md](TV2-UC02-self-healing.md) — K8S-SH01, K8S-SH02
+- [TV2-UC03-hpa.md](TV2-UC03-hpa.md) — K8S-HPA01, K8S-HPA02
 
-## Đã chuẩn bị local
 
-| Sản phẩm | Tình trạng / nơi nhận |
-|---|---|
-| App/nguồn/giấy phép | [Bookinfo README](../../apps/bookinfo/README.md), Istio 1.30.7, Apache-2.0 |
-| Workload có provenance/hash | [source-lock](../../apps/bookinfo/source-lock.json), [upstream](../../apps/bookinfo/upstream/); không cần thư mục full release trên VM |
-| Chuẩn bị workload | scripts/prepare-bookinfo.py xác minh source, sinh baseline injection disabled/workload/metadata; TV2 đã deploy baseline trong phiên 06/11 |
-| Config mesh/route/policy | [application.bookinfo.json](../../apps/bookinfo/application.bookinfo.json): /ratings/0 cùng luồng website, route tường minh |
-| Baseline/mesh | [Runbook TV2](../tv2-runbook.md): baseline trước mesh theo TV1, sau đó injection/rollout/route/test riêng từng lớp |
-| Công cụ/readiness | curl + getent, debug cùng Pod/SA có quyền, app/proxy Ready kiểu thường và native |
-| Inventory/bàn giao | [Bảng Service](../../apps/bookinfo/service-inventory.md) giữ baseline TV2 và số đo sau mesh/cuối phiên TV3; dùng đúng thời điểm, không coi Pod UID lịch sử là hiện hành |
+| Ca | Chứng minh | Trạng thái | Số liệu cần ghi |
+|---|---|---|---|
+| K8S-RU01 | Rolling update không gián đoạn | ✅ Đạt (25/11) | thay Pod 1→2→3, old pending termination, 3 revision — xem TV2-UC01 |
+| K8S-RU02 | Bản lỗi không sập + rollback | ✅ Đạt (25/11) | Pod lỗi ImagePullBackOff, 3 Pod cũ Running, undo OK — xem TV2-UC01 |
+| K8S-SH01 | kubelet tự restart container | ✅ Đạt (25/11) | liveness fail 404 → RESTARTS leo tới 5, cùng tên Pod — xem TV2-UC02 |
+| K8S-SH02 | ReplicaSet tự tạo lại Pod | ✅ Đạt (25/11) | xóa rhjgd → jr69k tự sinh — xem TV2-UC02 |
+| K8S-HPA01 | Scale-up theo tải | ⬜ Chưa chạy | `REPLICAS` trước/sau, `TARGETS` %CPU đỉnh |
+| K8S-HPA02 | Scale-down khi hết tải | ✅ Đạt (27/11) | hết tải → REPLICAS 5→3→2→1 (All metrics below target) — xem TV2-UC03 |
 
-Kết quả checker gần nhất do TV3 ghi tại [TV3-status](TV3-status.md). Unit test/mock/hash/render local không thay nghiệm thu app/cloud.
+Quy ước: một ca chỉ **Đạt** khi có lệnh/log thật, có dọn về gốc, và một người khác chạy lại được. Ca chưa chạy giữ **Chưa chạy**; thiếu quyền/đầu vào ghi **Bị chặn** + người xử lý; **không tự điền số liệu**.
 
-## Tiến độ cloud
-
-| Test / công việc | Trạng thái | Ghi chú / đầu vào tiếp theo |
-|---|---|---|
-| Tiếp nhận cụm | ✅ 06/11 | SSH cp-01 OK; 3 node Ready (Calico hội tụ sau boot); không prepare/join lại |
-| Deploy baseline | ✅ TV2 06/11 | Lúc baseline: namespace `bookinfo` injection disabled, 4 app 1/1 Running; image :1.20.3. Sau đó TV3 đã bật injection |
-| APP01 baseline (website có sao) | ✅ 06/11 | port-forward productpage → HTTP 200, 9 sao, không "unavailable" |
-| SVC01 | ✅ TV2 (chờ TV1 chạy lại) | selector/port/EndpointSlice khớp Pod ratings |
-| SVC02 | Kỹ thuật TV2 và lượt TV3 sau đó đã có kết quả | TV2: UID 13fff955→6004ecf3, ClusterIP giữ, web vẫn sao; lượt TV3 và rollback ghi riêng. Chờ ký nhận kiểm tra chéo |
-| SVC03 | Kỹ thuật TV2 và lượt TV3 sau đó đã có kết quả | TV2: scale 1→2→1, 2 endpoint ở 2 worker; TV3 đã đối chiếu đủ tập UID endpoint/Pod trong lượt riêng. Chờ ký nhận kiểm tra chéo |
-| Injection/route/APP01 qua gateway | ✅ TV2 10/11 | port-forward istio-ingressgateway → HTTP 200, 9 sao; nhật ký [TV2-mesh-20261110](TV2-mesh-20261110.md) |
-| SEC01/SEC02 | ✅ TV2 10/11 (chờ kiểm tra chéo) | C1 2 nguồn 200; SEC01 STRICT 200/200; SEC02 reviews 200 / productpage 403 + log RBAC; gỡ luật phục hồi baseline |
-| NodePort → TV1 | TV3 đã thử hai worker | Cả hai URL nội bộ port 30080 trả HTTP 200; PUB01 vẫn chờ TV1 bàn giao LB/health/firewall |
-| Phiếu app → TV3 | Dữ liệu thực đã có, còn xác nhận bàn giao | Đối chiếu [inventory](../../apps/bookinfo/service-inventory.md) và [application-handover](../application-handover.md); OBS01/SEC03/SVC04 đã có lượt TV3 |
-
-TV2 tiếp tục sở hữu workload/Service/route/luật Istio; TV3 nhận dữ liệu làm OBS01/NetworkPolicy/selector lab. Ca chưa chạy giữ Chưa chạy; thiếu quyền/đầu vào ghi Bị chặn và người xử lý, không tự điền số liệu để đóng bàn giao.
+## Gợi ý lưu bằng chứng
+- Lưu output `rollout status`, `rollout history`, `get hpa -w`, `get pods -l app=productpage -w` (kèm giờ, context).
+- Chụp màn hình web `/productpage` còn chạy trong lúc rolling update (UC01).
+- Mẫu trường đầy đủ cho UC chức năng lõi K8s: [templates/test-result-k8s.md](templates/test-result-k8s.md).

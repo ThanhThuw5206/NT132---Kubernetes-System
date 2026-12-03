@@ -1,6 +1,6 @@
 # Bàn giao đưa dịch vụ ra Internet (NodePort → Cloud LB) · TV2 → TV1
 
-Phiếu này TV2 bàn giao cho TV1 để cấu hình **external passthrough Network Load Balancer** (PUB01), cho máy ngoài VPC truy cập website Bookinfo. Cập nhật theo phiên mesh TV2 10/11/2026; xem [TV2-mesh](../docs/evidence/TV2-mesh-20261110.md).
+Phiếu này TV2 bàn giao cho TV1 để cấu hình **external passthrough Network Load Balancer** (PUB01), cho máy ngoài VPC truy cập website Bookinfo. Cập nhật theo phiên mesh TV2 10/11/2026. *(Nhật ký TV2-mesh đã gỡ bỏ khi nhóm chuyển sang 5 UC chức năng lõi Kubernetes; PUB01 là hạng mục hướng cũ.)*
 
 ## 1. Thông số gateway (TV2 cung cấp)
 
