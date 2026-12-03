@@ -23,8 +23,10 @@
 - [x] **Đưa 2 điều kiện nền vào script/tài liệu dựng cụm**; đã chạy script trên cp-01 ngày 03/12:
   - metrics-server (cho UC03) — kèm cờ `--kubelet-insecure-tls` + ghim cp-01.
   - StorageClass `local-path` (cho UC04) — `local-path-provisioner`.
-- [x] **Chạy đối chứng độc lập** cả 10 ca; xem [evidence/TV1-crosscheck-20261203.md](evidence/TV1-crosscheck-20261203.md). Thành viên phụ trách xác nhận tên người ký trong file evidence riêng.
-- [x] Phần báo cáo và nội dung slide hạ tầng (kubeadm, Calico, 3 VM, firewall): [tv1-ha-tang-bao-cao-slide.md](tv1-ha-tang-bao-cao-slide.md).
+- [x] **Chạy đối chứng kỹ thuật** cả 10 ca qua Codex trên cp-01; xem [evidence/TV1-crosscheck-20261203.md](evidence/TV1-crosscheck-20261203.md).
+- [ ] **Ký chéo chính thức:** TV1 xác nhận các lần chạy, rồi điền người kiểm tra chéo và ngày giờ vào evidence UC01–UC05; log tự động chưa thay chữ ký cá nhân.
+- [x] Đã viết phần báo cáo và **nội dung** slide hạ tầng (kubeadm, Calico, 3 VM, firewall): [tv1-ha-tang-bao-cao-slide.md](tv1-ha-tang-bao-cao-slide.md).
+- [ ] Đưa nội dung TV1 vào deck slide tổng của nhóm và duyệt bản cuối; deck chung chưa có trong repo.
 
 ## TV2 · wk-01 · UC01, UC02, UC03
 - [x] Chạy thật UC01/UC02/UC03 + ghi bằng chứng (xong, đã push git).

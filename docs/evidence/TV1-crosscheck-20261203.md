@@ -2,7 +2,7 @@
 
 | Trường | Giá trị |
 |---|---|
-| Người chạy đối chứng | TV1, thao tác qua Codex trên cp-01 |
+| Người thực thi đối chứng | Codex thao tác trên cp-01 theo yêu cầu TV1; TV1 cần xác nhận chữ ký cá nhân |
 | Thời gian | 2026-12-03 14:33–14:42 UTC (21:33–21:42 Asia/Ho_Chi_Minh) |
 | Cụm | cp-01 + wk-01 + wk-02, Kubernetes v1.35.10 |
 | Kubeconfig | `/etc/kubernetes/admin.conf` trên cp-01 |
@@ -27,6 +27,6 @@ Ba node `Ready`. Firewall `nt132-kubelet` đã đổi `sourceTags` thành `nt132
 | CJ01 | Job tạo từ CronJob hoàn thành, báo cáo 3 đơn, doanh thu 435000. | Đã xóa Job đối chứng. |
 | CJ02 | CronJob có lịch `0 1 * * *`, múi giờ `Asia/Ho_Chi_Minh`. | Giữ CronJob gốc. |
 
-Các log là output chép trực tiếp từ cp-01. Việc đối chứng này xác nhận kỹ thuật; thành viên phụ trách vẫn cần xác nhận tên người ký trong file evidence của họ theo quy ước nhóm.
+Các log là output chép trực tiếp từ cp-01. Việc đối chứng này xác nhận kỹ thuật, chưa thay chữ ký cá nhân. TV1 và thành viên phụ trách cần xác nhận người ký, ngày giờ trong các file evidence UC tương ứng theo quy ước nhóm.
 
 Review sau đối chứng: phát hiện `minReadySeconds` và chiến lược RollingUpdate của ca RU01 còn tồn tại sau bước dọn đầu tiên. Đã khôi phục theo manifest Bookinfo: `minReadySeconds=0` (giá trị mặc định), `maxSurge=25%`, `maxUnavailable=25%`, replica vẫn là 1. Script đối chứng được bổ sung cleanup khi thoát để tránh lặp lại lỗi này.
