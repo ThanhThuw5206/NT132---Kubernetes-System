@@ -9,8 +9,8 @@
 | Thời gian + múi giờ | _chưa điền_ |
 | Context / namespace | _chưa điền_ / `bookinfo` |
 | Đối tượng | `hpa/productpage` → `deploy/productpage-v1` |
-| Trạng thái | 🟡 HPA01 Đạt · đang chờ HPA02 (scale-down) |
-| Chạy ngày | 2026-11-25 (cp-01) |
+| Trạng thái | ✅ Đạt (HPA01 + HPA02) — chờ kiểm tra chéo |
+| Chạy ngày | 2026-11-25 (scale-up) · 2026-11-27 (scale-down) · cp-01 |
 
 ## Điều kiện nền — metrics-server (TV1 cài)
 ```bash
@@ -19,7 +19,9 @@ k -n bookinfo top pods
 ```
 Kỳ vọng: ra số CPU/RAM (không lỗi). Nếu lỗi → báo TV1, chưa chạy UC03.
 ```text
-# (metrics-server vừa cài trong phiên này: apply components.yaml + patch --kubelet-insecure-tls)
+# metrics-server cài trong phiên: apply components.yaml + patch --kubelet-insecure-tls.
+# LƯU Ý (báo TV1): phải GHIM metrics-server lên cp-01 (nodeName: cp-01 + toleration) vì firewall
+# chỉ mở 10250 từ cp-01; chạy ở worker thì không scrape được cp-01/wk-02 -> HPA kẹt không scale-down.
 NAME                              CPU(cores)   MEMORY(bytes)
 productpage-v1-86bbb558b8-sncw5   10m          298Mi
 ```
@@ -58,7 +60,14 @@ k -n bookinfo get pods -l app=productpage
 ```
 Kỳ vọng: `REPLICAS` giảm dần về `minReplicas=1`.
 ```text
-(dán output — ghi thời gian từ lúc tắt tải tới khi về 1)
+# CPU đã thấp (4-5%/50%), REPLICAS giảm dần từng nấc:
+cpu: 4%/50%   REPLICAS 3
+cpu: 5%/50%   REPLICAS 1
+
+# Events HPA (describe) — scale-down từng bước:
+New size: 3; reason: All metrics below target
+New size: 2; reason: All metrics below target
+New size: 1; reason: All metrics below target
 ```
 
 ## Dọn
@@ -66,10 +75,12 @@ Kỳ vọng: `REPLICAS` giảm dần về `minReplicas=1`.
 k -n bookinfo delete -f usecases/uc03-hpa.yaml
 ```
 ```text
-(dán xác nhận đã xóa HPA, load-generator)
+horizontalpodautoscaler.autoscaling "productpage" deleted from bookinfo namespace
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+productpage-v1   1/1     1            1           26d
 ```
 
 ## Kết luận
 - K8S-HPA01: ✅ **Đạt** — tải lên CPU 66%/50% → HPA tự tăng REPLICAS 1→4.
-- K8S-HPA02: ⬜ Đạt / ⬜ Chưa đạt — _replicas về min sau bao lâu_
+- K8S-HPA02: ✅ **Đạt** — hết tải, HPA tự giảm REPLICAS 5→3→2→1 (reason: All metrics below target).
 - Người kiểm tra chéo + ngày: _chưa điền_

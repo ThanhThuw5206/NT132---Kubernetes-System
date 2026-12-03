@@ -5,7 +5,7 @@
 > - Manifest + sơ đồ: [usecases/](usecases/) · [usecases/diagrams/](usecases/diagrams/)
 > - Phần TV2 (UC01 rolling update · UC02 self-healing · UC03 HPA): [docs/tv2-runbook.md](docs/tv2-runbook.md), bằng chứng trong [docs/evidence/](docs/evidence/)
 >
-> **Tiến độ TV2 (25/11/2026):** UC01 ✅ · UC02 ✅ · UC03 scale-up ✅ · UC03 scale-down đang hoàn tất (xem [TV2-status](docs/evidence/TV2-status.md)).
+> **Tiến độ (03/12/2026): cả 5 UC đã chạy ĐẠT trên cụm.** UC01 ✅ · UC02 ✅ · UC03 ✅ (TV2) · UC04 ✅ · UC05 ✅ (TV3). Còn chờ kiểm tra chéo. Bằng chứng trong [docs/evidence/](docs/evidence/).
 >
 > *(Đặc tả use case & hướng dẫn demo bản đầy đủ nhóm giữ riêng ngoài repo.)* Phần Istio/mTLS/NetworkPolicy/observability và các nhật ký cũ bên dưới là **lịch sử giai đoạn trước**, giữ để tham chiếu — không phải trọng tâm nghiệm thu nữa.
 
