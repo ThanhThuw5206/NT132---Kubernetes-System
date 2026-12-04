@@ -1,3 +1,5 @@
+> **Kiến trúc hiện tại giữ Calico, bỏ Istio/Kiali.** Website dùng productpage NodePort 30080 hoặc scripts/09-port-forward.sh app (8080 → 9080). Nội dung mesh/gateway phía dưới là lịch sử; xem [runbook TV3](../../docs/tv3-runbook.md).
+
 # Bookinfo · Ứng dụng nền cho các UC chức năng lõi Kubernetes (TV2)
 
 TV2 chọn **Bookinfo** từ samples Istio `1.30.7`, đồng bộ [versions.env](../../config/versions.env). Trong định hướng hiện tại, Bookinfo là **app nền** để chứng minh **chức năng của Kubernetes**, không phải để test service mesh:

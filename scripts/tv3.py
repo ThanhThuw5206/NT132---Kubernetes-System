@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-BASE_COMMIT = "17aaed9"
+BASE_COMMIT = "77de448010d83c6dececfe7c62b1098ce5b04d2e"
 spec = importlib.util.spec_from_file_location("application_renderer", ROOT / "scripts/render-application.py")
 renderer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(renderer)

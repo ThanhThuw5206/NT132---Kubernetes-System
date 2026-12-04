@@ -40,10 +40,16 @@ class BookinfoPreparationTests(unittest.TestCase):
                 self.assertGreaterEqual(pod["containers"][0]["startupProbe"]["failureThreshold"]
                                         * pod["containers"][0]["startupProbe"]["periodSeconds"], 180)
                 self.assertEqual(pod["containers"][0]["resources"], prepare.RESOURCES[component])
-                self.assertEqual(item["spec"]["template"]["metadata"]["annotations"]["sidecar.istio.io/rewriteAppHTTPProbers"], "true")
+                self.assertFalse(any("istio" in key for key in item["spec"]["template"]["metadata"].get("annotations", {})))
         for item in workload["items"]:
             if item["kind"] == "Service":
                 self.assertEqual(item["spec"]["ports"][0]["targetPort"], 9080)
+                if item["metadata"]["name"] == "productpage":
+                    self.assertEqual(item["spec"]["type"], "NodePort")
+                    self.assertEqual(item["spec"]["ports"][0]["nodePort"], 30080)
+                    self.assertEqual(item["spec"]["externalTrafficPolicy"], "Cluster")
+                else:
+                    self.assertEqual(item["spec"]["type"], "ClusterIP")
 
     def test_tampered_artifact_and_changed_version_are_rejected(self):
         for role in ("manifest_yaml", "manifest_json", "license"):

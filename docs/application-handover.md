@@ -1,3 +1,5 @@
+> **Kiến trúc hiện tại giữ Calico, bỏ Istio/Kiali.** Website dùng productpage NodePort 30080 hoặc scripts/09-port-forward.sh app (8080 → 9080). Nội dung mesh/gateway phía dưới là lịch sử; xem [runbook TV3](tv3-runbook.md).
+
 > ⚠️ **LEGACY — phiếu bàn giao hướng mesh/service cũ** (entry/caller/target, mTLS, AuthorizationPolicy). Không còn là trọng tâm. Định hướng hiện tại: Bookinfo là app nền cho [UC01/UC02/UC03](../usecases/README.md); phần TV2 ở [tv2-runbook.md](tv2-runbook.md) và [tv2-giai-thich.md](tv2-giai-thich.md).
 
 # Thông tin ứng dụng do TV2 bàn giao

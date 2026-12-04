@@ -1,3 +1,26 @@
+# Bằng chứng UC04 — StatefulSet/PVC sau khi bỏ Istio
+
+| Trường | Giá trị |
+|---|---|
+| Phiên | TV3, Codex thực thi theo yêu cầu; xác nhận cá nhân/chữ ký độc lập còn chờ |
+| Lượt | tv3-1204155049 |
+| Bắt đầu/kết thúc (UTC+07) | 2026-12-04T22:50:49+07:00 / 2026-12-04T22:52:08+07:00 |
+| Kiến trúc | Calico, không Istio; PostgreSQL trong shop-db |
+| ST01 | Đạt: Pod UID đổi, dữ liệu trước/sau khớp |
+| ST02 | Đạt: PVC UID/PV giữ nguyên, PVC Bound |
+
+Pod UID trước: 7cd88021-44c9-4f95-a90e-2111d0d24c6d. Sau: 6813ed04-ca54-4f8c-9f26-a5cc1b9b09b4.
+PVC UID: 6a2a4294-db62-4bbd-8cee-951aec32cf38; PV: pvc-6a2a4294-db62-4bbd-8cee-951aec32cf38.
+Node thực tế: wk-01.asia-southeast1-a.c.nt132-kubernetes-513805.internal. Không chuyển DB sang wk-02 để khớp phân công.
+Dữ liệu gốc: 3|754c1403898fb23a108308482ac9650d (3 dòng và MD5 của nội dung theo thứ tự id). Bộ kiểm tra đã so sánh trước/sau, và kiểm lại sau khi xóa dữ liệu thử của UC05. Không xóa PVC, PV hoặc namespace.
+
+Source/lệnh: scripts/verify-tv3-usecases.py --output THU_MUC_MOI, theo [runbook](../tv3-runbook.md).
+Raw evidence: .generated/tv3-calico-20261204-adopt/cloud-evidence.tar.gz, thư mục evidence-tv3-0/storage.json và commands.log. Xem [trạng thái tổng](TV3-status.md) để lấy hash archive và source runtime.
+
+Kết quả chỉ chứng minh thay Pod khi node/đĩa còn hoạt động; không tuyên bố HA, mất node vẫn chạy hoặc đã backup. Chờ người thực thi TV3 xác nhận và thành viên khác ký chéo.
+
+## Lịch sử 03/12/2026
+
 # Bằng chứng · UC04 — Giữ dữ liệu khi Pod DB tạo lại (StatefulSet + PVC)
 
 > Phần theo phân công: **TV3**. Chạy theo [runbook-k8s-usecases.md §6](../runbook-k8s-usecases.md). Manifest: [../../usecases/uc04-postgres-statefulset.yaml](../../usecases/uc04-postgres-statefulset.yaml).

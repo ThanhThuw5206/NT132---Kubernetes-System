@@ -1,3 +1,5 @@
+> **Kiến trúc hiện tại giữ Calico, bỏ Istio/Kiali.** Website dùng productpage NodePort 30080 hoặc scripts/09-port-forward.sh app (8080 → 9080). Nội dung mesh/gateway phía dưới là lịch sử; xem [runbook TV3](tv3-runbook.md).
+
 # Runbook hằng ngày: bật/tắt VM, vào Rancher và tiếp tục công việc
 
 Áp dụng cho project `nt132-kubernetes-513805`, zone `asia-southeast1-a`, ba VM `cp-01`, `wk-01`, `wk-02`. Các lệnh quản lý VM bên dưới chạy trong **Google Cloud Shell**, không chạy trong terminal SSH của VM. Tài liệu này không tự tắt máy; bạn chủ động chạy khi kết thúc buổi thực hành.
@@ -223,7 +225,7 @@ gcloud compute ssh cp-01 --project=nt132-kubernetes-513805 --zone=asia-southeast
 
 Mở `https://rancher.nt132.test:8443`. Dòng hosts và CA đã import trên laptop vẫn dùng lại; không cần tạo lại CA hoặc cài lại Rancher. Hai terminal forwarding phải còn chạy. Nếu chưa từng thiết lập hosts/CA, làm phần truy cập Windows trong `deploy-cloud.md` trước.
 
-Chưa cài Istio thì không dùng `08-verify-cluster.sh` làm điều kiện nghiệm thu lần mở máy này, vì script đó còn kiểm tra Istio.
+Script 08 hiện kiểm Calico/CoreDNS/Rancher, metrics-server/local-path và Service productpage; không cần Istio.
 
 ### D. Laptop mới kết nối Rancher lần đầu
 
@@ -276,11 +278,11 @@ Sau đó mở `https://rancher.nt132.test:8443` và đăng nhập bằng Rancher
 
 **TV2 làm ứng dụng/Service:** bật đủ cụm, mở Rancher, kiểm tra ba node Active; deploy vào project/namespace ứng dụng được cấp. Chốt Deployment, Service, labels, port/targetPort, probes và ServiceAccount trước khi bàn giao. Dùng Rancher shell hoặc phiên thao tác được TV1 giám sát; không sửa namespace hệ thống.
 
-**TV3 làm Istio/Kiali/policy:** chỉ bắt đầu khi workload baseline của TV2 gọi nhau thành công. Chạy script Istio/observability từ cp-01 trong phiên có TV1 theo dõi, rồi áp Gateway/VirtualService và từng policy riêng. Không bật injection cho `kube-system`, `cattle-system` hoặc toàn cluster.
+**TV3 làm UC04/UC05:** theo docs/tv3-runbook.md, kiểm dữ liệu/PVC qua lần tạo lại Pod và CronJob theo lịch. Giữ Calico; không bật injection hoặc cài Istio/Kiali.
 
 **TV1 tích hợp:** kiểm tra node/Rancher, review PR, tạo namespace/quyền và lưu bằng chứng. Chỉ TV1 thay Terraform, firewall, load balancer hoặc vòng đời VM.
 
-Thứ tự một buổi tích hợp: TV1 bật cụm → xác nhận Ready → mở Rancher → TV2 deploy/test baseline → TV3 tích hợp mesh/policy → cả nhóm lưu log/ảnh → dừng tunnel → TV1 stop worker rồi stop cp.
+Thứ tự một buổi tích hợp: TV1 bật cụm → xác nhận Ready → mở Rancher → TV2 deploy/test baseline → TV3 kiểm PostgreSQL/PVC và CronJob → cả nhóm lưu log/ảnh → dừng tunnel → TV1 stop worker rồi stop cp.
 
 ## 5. Bật/tắt bằng nút trên Console
 

@@ -1,6 +1,6 @@
 # UC05 — Chạy tác vụ tổng hợp báo cáo theo lịch (CronJob)
 # Đến 01:00 giờ Việt Nam mỗi ngày, Kubernetes tạo một Job chạy chương trình
-# tổng hợp doanh thu từ bảng "sales" trong PostgreSQL (UC04).
+# tổng hợp doanh thu NGÀY HÔM TRƯỚC theo giờ Việt Nam từ bảng sales (UC04).
 #
 # Áp dụng:        kubectl apply -f uc05-cronjob.yaml
 # Chạy thử ngay:  kubectl -n shop-db create job --from=cronjob/daily-sales-report report-manual-001
@@ -19,6 +19,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 2
+      activeDeadlineSeconds: 120
       template:
         spec:
           restartPolicy: Never
@@ -28,11 +29,18 @@ spec:
               envFrom:
                 - secretRef:
                     name: postgres-secret
+              env:
+                - name: PGOPTIONS
+                  value: "-c timezone=Asia/Ho_Chi_Minh"
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 250m, memory: 128Mi}
               command: ["/bin/sh", "-c"]
               args:
                 - |
-                  echo "[$(date '+%F %T %Z')] Bắt đầu tổng hợp doanh thu ngày..."
+                  set -eu
+                  echo "Bắt đầu báo cáo ngày hôm trước theo Asia/Ho_Chi_Minh"
                   export PGPASSWORD="$POSTGRES_PASSWORD"
-                  psql -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -A -F' | ' \
-                    -c "SELECT current_date AS ngay, count(*) AS so_don, coalesce(sum(amount),0) AS doanh_thu FROM sales;"
-                  echo "[$(date '+%F %T %Z')] Hoàn tất báo cáo."
+                  psql -X -v ON_ERROR_STOP=1 -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -A -F' | ' \
+                    -c "SELECT current_date - 1 AS ngay, count(*) AS so_don, coalesce(sum(amount),0) AS doanh_thu FROM sales WHERE created_at >= (current_date - 1)::timestamptz AND created_at < current_date::timestamptz;"
+                  echo "Hoàn tất báo cáo."

@@ -16,5 +16,5 @@ Hướng dẫn thao tác từng bước (trên cụm 3 VM Google Cloud, qua `kub
 xem **[../docs/runbook-k8s-usecases.md](../docs/runbook-k8s-usecases.md)** (runbook thao tác từng UC).
 Đặc tả use case & kịch bản demo bản đầy đủ nhóm giữ riêng ngoài repo.
 
-> Các file này **không** đụng tới cấu hình mesh/security cũ (Istio, NetworkPolicy,
-> AuthorizationPolicy vẫn còn trong cụm nhưng không phải trọng tâm của 5 UC này).
+
+Kiến trúc giữ Calico, bỏ Istio. productpage trực tiếp NodePort 30080. metrics-server/local-path vẫn cần. CronJob báo cáo ngày hôm trước theo giờ Việt Nam.

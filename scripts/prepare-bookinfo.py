@@ -118,15 +118,16 @@ def resources(namespace, manifest):
     for item in workload["items"]:
         item["metadata"]["namespace"] = namespace
         if item["kind"] == "Service":
-            item["spec"]["type"] = "ClusterIP"
+            item["spec"]["type"] = "NodePort" if item["metadata"]["name"] == "productpage" else "ClusterIP"
             item["spec"]["ports"][0]["targetPort"] = 9080
+            if item["metadata"]["name"] == "productpage":
+                item["spec"]["ports"][0]["nodePort"] = 30080
+                item["spec"]["externalTrafficPolicy"] = "Cluster"
         if item["kind"] != "Deployment":
             continue
         name = item["metadata"]["name"]
         item["spec"]["replicas"] = 0 if name in {"reviews-v1", "reviews-v3"} else 1
         template = item["spec"]["template"]
-        # The injector rewrites these health probes when this baseline later joins the mesh.
-        template["metadata"].setdefault("annotations", {})["sidecar.istio.io/rewriteAppHTTPProbers"] = "true"
         container = template["spec"]["containers"][0]
         container["resources"] = copy.deepcopy(RESOURCES[container["name"]])
         # All four exact-release sources expose a local /health endpoint independent of downstreams.
@@ -164,9 +165,9 @@ def prepare(namespace="bookinfo", output=None, source=SOURCE, versions=ROOT / "c
                          "resources": item["spec"]["template"]["spec"]["containers"][0]["resources"]}
                         for item in values["workloads.json"]["items"] if item["kind"] == "Deployment"],
         "notes": ["Only apply namespace-baseline.json and workloads.json in the agreed cloud session, not this report.",
-                  "Baseline namespace disables injection; enable injection and restart workloads only after mesh readiness.",
-                  "Do not reapply the disabled namespace or replica overlay to an existing mesh/scale experiment.",
-                  "Resource values are lab starting points; measure RAM/startup and include proxy/system resources.",
+                  "Calico-only deployment: no Istio injection; productpage NodePort 30080 targets application port 9080.",
+                  "Release the old gateway NodePort before migration; do not apply during an active scale experiment.",
+                  "Resource values are lab starting points; measure RAM/startup and include system resources.",
                   "A health probe does not replace a successful business request or EndpointSlice evidence."]}
     (out / "preparation.json").write_bytes((json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     return out

@@ -1,5 +1,7 @@
 # Runbook vận hành — 5 UC chức năng lõi Kubernetes
 
+**Kiến trúc Calico, không Istio.** Chuyển cụm cũ theo [runbook TV3](tv3-runbook.md). UC05 mới báo cáo ngày hôm trước và fail-fast khi SQL lỗi. Chạy scripts/verify-tv3-usecases.py để kiểm cả lịch tự động và đối chứng lỗi.
+
 > Runbook thao tác **chính thức** cho định hướng hiện tại (rolling update, self-healing, HPA, StatefulSet/PVC, CronJob).
 > - Manifest: [../usecases/](../usecases/) · Sơ đồ: [../usecases/diagrams/](../usecases/diagrams/)
 > - Đặc tả use case & kịch bản demo bản đầy đủ: nhóm giữ riêng ngoài repo.
@@ -99,7 +101,7 @@ Không cần dọn (cụm tự về trạng thái đủ replicas).
 | Apply | `k apply -f usecases/uc05-cronjob.yaml` | `k -n shop-db get cronjob` → `SCHEDULE 0 1 * * *` |
 | Chạy thử | `k -n shop-db create job --from=cronjob/daily-sales-report report-manual-001` ; `k -n shop-db wait --for=condition=complete job/report-manual-001 --timeout=120s` | Job `Complete` |
 | Xem báo cáo | `k -n shop-db logs job/report-manual-001` | dòng `ngay | so_don | doanh_thu` |
-| **Dọn** | `k delete -f usecases/uc05-cronjob.yaml` | — |
+| **Dọn** | `k -n shop-db delete job report-manual-001 --ignore-not-found` | — |
 
 ---
 
@@ -108,7 +110,7 @@ Không cần dọn (cụm tự về trạng thái đủ replicas).
 k -n bookinfo delete -f usecases/uc03-hpa.yaml --ignore-not-found
 k -n bookinfo delete -f usecases/uc03-load-generator.yaml --ignore-not-found
 k -n bookinfo scale deploy/productpage-v1 --replicas=1
-k delete -f usecases/uc05-cronjob.yaml --ignore-not-found
+k -n shop-db delete job report-manual-001 --ignore-not-found
 # k delete namespace shop-db      # CHỈ khi muốn xóa cả dữ liệu PostgreSQL
 # Tắt VM (Cloud Shell):
 gcloud compute instances stop wk-01 wk-02 cp-01 --project=nt132-kubernetes-513805 --zone=asia-southeast1-a
