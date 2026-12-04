@@ -52,7 +52,7 @@ k -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
 k -n bookinfo get deploy productpage-v1 -o wide
 
 section 'SH01 liveness restart'
-POD="$(k -n bookinfo get pod -l app=productpage -o jsonpath='{.items[0].metadata.name}')"
+POD="$(k -n bookinfo get pods -l app=productpage -o json | python3 -c 'import json,sys; pods=[p for p in json.load(sys.stdin)["items"] if not p["metadata"].get("deletionTimestamp") and p["status"].get("phase")=="Running" and any(c.get("type")=="Ready" and c.get("status")=="True" for c in p["status"].get("conditions",[]))]; assert pods, "No non-terminating Ready productpage Pod"; print(pods[0]["metadata"]["name"])')"
 RESTARTS_BEFORE="$(k -n bookinfo get pod "$POD" -o jsonpath='{.status.containerStatuses[?(@.name=="productpage")].restartCount}')"
 k -n bookinfo get pod "$POD" -o jsonpath='{.metadata.uid}{" restarts="}{.status.containerStatuses[?(@.name=="productpage")].restartCount}{"\n"}'
 k -n bookinfo exec "$POD" -c productpage -- sh -c 'kill -TERM 1' || true

@@ -1,3 +1,5 @@
+> **Kiến trúc hiện tại giữ Calico, bỏ Istio/Kiali.** Website dùng productpage NodePort 30080 hoặc scripts/09-port-forward.sh app (8080 → 9080). Nội dung mesh/gateway phía dưới là lịch sử; xem [runbook TV3](../docs/tv3-runbook.md).
+
 # TV3 · Prometheus, Kiali và OBS01
 
 Cần mạng nền đạt, Istiod/gateway Ready, workload có sidecar và route do TV2 bàn giao. Cài addon bằng `bash scripts/07-install-observability.sh` trên cp-01. TV1 hoặc TV3 mở port-forward và tunnel theo [runbook TV3](../docs/tv3-runbook.md).

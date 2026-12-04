@@ -1,6 +1,6 @@
 # Việc còn lại của các thành viên — NT132 (5 UC chức năng lõi Kubernetes)
 
-> Cập nhật **03/12/2026**. Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
+> Cập nhật **04/12/2026** (phần TV3). Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
 >
 > **✅ Về kỹ thuật: cả 5 UC đã chạy ĐẠT trên cụm thật.** Việc còn lại chủ yếu là **ký chéo + báo cáo/slide + dọn điều kiện nền cho cụm tái dựng được.**
 
@@ -14,7 +14,7 @@
 | UC04 | StatefulSet + PVC | TV3 | ✅ Đạt* | [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) |
 | UC05 | CronJob | TV3 | ✅ Đạt* | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
 
-\* UC04/UC05 chạy hộ trên cụm ngày 03/12; **TV3 cần tự chạy lại để ký tên** (xem dưới).
+\* UC04/UC05 chạy hộ trên cụm ngày 03/12; **TV3 đã chạy lại bằng Codex ngày 04/12; chờ xác nhận cá nhân và ký chéo** (xem dưới).
 
 ---
 
@@ -36,11 +36,15 @@
 - [ ] **Ôn bảo vệ** — câu hỏi + đáp án ở [tv2-giai-thich.md](tv2-giai-thich.md) §7.
 - [ ] Nhờ TV1/TV3 **chạy lại 6 ca** của mình (RU01/RU02/SH01/SH02/HPA01/HPA02) để ký chéo.
 
-## TV3 · wk-02 · UC04, UC05
-- [ ] **Tự chạy lại UC04 + UC05 để ký tên** (lệnh y hệt trong [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) và [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md)); điền "người chạy" + "kiểm tra chéo".
-- [ ] **Hiểu & bảo vệ được:** vì sao DB phải **StatefulSet** (không Deployment + emptyDir); **PVC/PV** giữ dữ liệu; **CronJob** khác **Job**; ý nghĩa `timeZone`.
-- [ ] **Viết phần báo cáo** cho UC04 (lưu trữ bền vững) và UC05 (chạy theo lịch).
-- [ ] **Làm slide demo** UC04–05.
+## TV3 · UC04, UC05 · cập nhật 04/12/2026
+
+- [x] Giữ Calico, bỏ Istio; chuyển web sang productpage NodePort, giữ Rancher/metrics-server/local-path.
+- [x] Chạy lại kỹ thuật ST01/ST02, CJ01/CJ02 và đối chứng DB lỗi; có bằng chứng controller thực sự kích hoạt lịch.
+- [x] Sửa báo cáo ngày hôm trước, múi giờ SQL và xử lý lỗi; dọn dữ liệu/tài nguyên thử về ban đầu.
+- [x] Soạn [báo cáo và nội dung ôn bảo vệ](tv3-bao-cao.md), cập nhật [runbook](tv3-runbook.md)/[bàn giao](tv3-handover.md). Người thuyết trình tự ôn nội dung.
+- [x] Hồi quy các UC sau khi bỏ mesh; kết quả tại [TV3-status](evidence/TV3-status.md).
+- [ ] Cá nhân TV3 xác nhận lần chạy; TV1/TV2 ký chéo độc lập trên kiến trúc mới. Log Codex không thay chữ ký.
+- Slide UC04/UC05: bỏ qua theo yêu cầu, không đánh dấu đã làm.
 
 ---
 

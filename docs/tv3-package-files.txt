@@ -1,5 +1,4 @@
-# Explicit source overlay on top of base commit 17aaed9.
-# Local configs, credentials, Git metadata and generated runtime evidence are excluded.
+# Current TV3 overlay on main 77de448; no credentials or raw evidence.
 .gitattributes
 .gitignore
 README.md
@@ -26,18 +25,11 @@ docs/tv3-handover.md
 docs/tv3-package-files.txt
 docs/evidence/TV3-status.md
 docs/evidence/templates/test-result.md
-mesh/istio/gateway-values.yaml
-mesh/istio/istiod-values.yaml
-network/policies/README.md
-observability/README.md
-observability/prometheus-lab-patch.json
 scripts/lib.sh
 scripts/cluster-nodes.py
 scripts/01-prepare-node.sh
 scripts/03-install-calico.sh
 scripts/04-install-helm.sh
-scripts/05-install-istio.sh
-scripts/07-install-observability.sh
 scripts/08-verify-cluster.sh
 scripts/09-port-forward.sh
 scripts/windows-tunnel.ps1
@@ -50,8 +42,6 @@ scripts/check-tv3-local.py
 scripts/install-gcloud-local.ps1
 scripts/gcloud-local.ps1
 tests/service/network-check.yaml
-tests/service/README.md
-tests/security/README.md
 tests/security/fresh-connections.bookinfo.yaml
 tests/test_application_renderer.py
 tests/test_bookinfo_preparation.py
@@ -61,3 +51,25 @@ tests/test_cross_node.py
 tests/test_tv3.py
 tests/test_tv3_traffic.py
 tests/test_tv3_handover.py
+docs/tv3-bao-cao.md
+docs/runbook-k8s-usecases.md
+docs/viec-con-lai.md
+infra/public-access.md
+scripts/10-install-usecase-prerequisites.sh
+scripts/11-migrate-calico-only.sh
+scripts/verify-tv3-usecases.py
+scripts/tv1-crosscheck.sh
+tests/test_tv3_usecases.py
+usecases/README.md
+usecases/uc01-rolling-update-patch.yaml
+usecases/uc03-hpa.yaml
+usecases/uc03-load-generator.yaml
+usecases/uc04-postgres-statefulset.yaml
+usecases/uc05-cronjob.yaml
+docs/evidence/TV3-UC04-postgres.md
+docs/evidence/TV3-UC05-cronjob.md
+scripts/05-install-istio.sh
+scripts/07-install-observability.sh
+mesh/istio/README.md
+observability/README.md
+usecases/diagrams/deployment-architecture.puml

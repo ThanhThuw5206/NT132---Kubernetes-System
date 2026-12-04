@@ -1,38 +1,35 @@
-# Bàn giao đưa dịch vụ ra Internet (NodePort → Cloud LB) · TV2 → TV1
+# Đường web Calico-only — NodePort và Cloud LB
 
-Phiếu này TV2 bàn giao cho TV1 để cấu hình **external passthrough Network Load Balancer** (PUB01), cho máy ngoài VPC truy cập website Bookinfo. Cập nhật theo phiên mesh TV2 10/11/2026. *(Nhật ký TV2-mesh đã gỡ bỏ khi nhóm chuyển sang 5 UC chức năng lõi Kubernetes; PUB01 là hạng mục hướng cũ.)*
+## Thông số hiện tại
 
-## 1. Thông số gateway (TV2 cung cấp)
-
-| Trường | Giá trị |
+| Thành phần | Giá trị |
 |---|---|
-| Service gateway | `istio-ingressgateway` · namespace `istio-system` |
-| Kiểu | **NodePort** |
-| Cổng | `80 → nodePort 30080/TCP` (HTTP); status-port `15021` |
-| ClusterIP (tham khảo) | `10.105.30.70` |
-| Backend (2 worker) | `wk-01` = 10.20.0.11 · `wk-02` = 10.20.0.12 |
-| Đường ứng dụng | `GET /productpage` (trang có điểm sao) |
-| externalTrafficPolicy | `Cluster` (worker chuyển tới gateway Pod ở worker khác) |
+| Service | productpage, namespace bookinfo |
+| Selector | app=productpage |
+| Service port / targetPort | 9080 / 9080 |
+| NodePort / externalTrafficPolicy | 30080 / Cluster |
+| ClusterIP / UID giữ nguyên | 10.99.71.168 / b3f0c3f5-2e09-4341-bc92-962f2b7f63d3 |
+| Hai worker | 10.20.0.11, 10.20.0.12 |
+| Frontend | nt132-web-forward, 34.158.63.165:30080 |
+| Backend / instance group | nt132-web-backend / nt132-workers |
+| Trang kiểm tra | /productpage |
 
-## 2. Việc TV1 cần làm (theo plan §14 / deploy-cloud §11)
+Luồng: trình duyệt → cloud LB TCP 30080 → NodePort productpage trên worker → Pod productpage:9080. Không còn istio-ingressgateway hoặc VirtualService. Không đổi frontend/firewall trong đợt chuyển này. TV1 tiếp tục sở hữu Terraform, LB và giới hạn nguồn truy cập.
 
-1. Tạo **unmanaged instance group** cùng zone, thêm 2 worker `wk-01`, `wk-02`.
-2. Dành **regional external IP** (frontend).
-3. Tạo **regional backend service** (EXTERNAL) + **TCP health check cổng 30080**, gắn instance group.
-4. Tạo **forwarding rule TCP 30080** trỏ backend service tới frontend IP.
-5. **Firewall:** cho dải health check của Google + IP client demo tới cổng 30080 trên tag worker.
-6. Bật bằng Terraform: trong `infra/gcp/terraform.tfvars` đặt `enable_public_lb = true`, `web_source_ranges` = IP người xem (ví dụ `<ip>/32`); `terraform plan` → `apply`.
+## Kiểm chứng ngày 04/12/2026
 
-## 3. Nghiệm thu PUB01
+Hai worker trả HTTP 200, đủ hai reviewer và 9 sao. Từ laptop, http://34.158.63.165:30080/productpage trả HTTP 200 và cả hai backend HEALTHY. Các kết quả này ghi khi VM đang chạy; sau khi tắt VM, web không phục vụ cho đến lần bật cụm tiếp theo.
 
-- Cả hai backend **healthy**.
-- Từ máy **ngoài VPC**: `curl -i http://<FRONTEND_IP>:30080/productpage` → HTTP 200, trang có điểm sao.
-- Lưu IP frontend, cổng, thời điểm, ảnh trạng thái backend.
+TCP healthy chỉ chứng minh nhận kết nối; phải kiểm nội dung HTTP riêng. Không dùng cổng 9080 thay cổng frontend 30080: 9080 là cổng Service/Pod trong cluster.
 
-## 4. Trạng thái hiện tại
+## Dựng mới và chuyển cụm cũ
 
-- ✅ NodePort 30080 đã xác minh trả **HTTP 200** `/productpage` trên **cả hai worker** (lượt kỹ thuật TV3; xem [TV3-status](../docs/evidence/TV3-status.md)).
-- ⏳ **PUB01 chờ TV1** tạo cloud LB + firewall rồi test từ ngoài VPC.
-- TV1 ghi tên từng resource (group, backend, health check, forwarding rule, firewall) và IP frontend vào mục 1–3 của file này khi hoàn thành.
+Dựng mới bằng scripts/prepare-bookinfo.py, apply namespace-baseline.json và workloads.json từ đúng thư mục kết quả. Với cụm có Istio, theo [runbook TV3](../docs/tv3-runbook.md) và scripts/11-migrate-calico-only.sh; nhả cổng gateway cũ trước khi gán NodePort 30080 cho productpage. Không đặt hai Service cùng một NodePort.
 
-Health check TCP 30080 chỉ xác nhận cổng gateway nhận kết nối, **không** chứng minh website hoạt động — phải test `/productpage` có sao riêng.
+LB hiện có có thể giữ nguyên vì vẫn nhắm TCP 30080 trên hai worker. Nếu dựng hạ tầng mới, TV1 dùng cấu hình Terraform đã review, kiểm health check và CIDR nguồn trước apply. Không mở Rancher hoặc PostgreSQL ra Internet để sửa lỗi web.
+
+## Laptop dùng tunnel
+
+Trên cp-01 chạy bash scripts/09-port-forward.sh app (8080 → productpage:9080). Laptop mở tunnel TCP 8080 qua IAP/SSH và truy cập http://localhost:8080/productpage. Rancher tiếp tục dùng tunnel 8443 và Traefik riêng.
+
+Bằng chứng và source runtime: [TV3-status](../docs/evidence/TV3-status.md). Số đo gateway trước đây lưu trong Git commit 77de448.
