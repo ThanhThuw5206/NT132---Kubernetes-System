@@ -24,7 +24,7 @@ productpage dùng NodePort 30080, Service port 9080, externalTrafficPolicy Clust
 
 Source Bookinfo upstream được ghim release/hash/license trong apps/bookinfo/source-lock.json. ISTIO_VERSION và tên registry.istio.io chỉ ghi nguồn gốc mẫu ứng dụng, không yêu cầu cài service mesh. scripts/prepare-bookinfo.py xác minh hash rồi sinh workload không proxy; xem runbook trước khi apply lên cụm đang có.
 
-UC05 mới: xem [runbook TV3](docs/tv3-runbook.md). Source và bộ kiểm thử đã chuyển sang log truy cập; kết quả cloud của báo cáo doanh thu cũ không phải bằng chứng cho phiên bản sidecar.
+UC05 sidecar đã được triển khai và kiểm chứng cloud, gồm hồi quy UC01–UC03; xem [kết quả TV3](docs/evidence/TV3-status.md) và [runbook](docs/tv3-runbook.md). Dữ liệu/cấu hình proxy cũ được giữ để rollback. Kết quả doanh thu cũ là lịch sử, không thay bằng chứng truy cập mới.
 
 scripts/11-migrate-calico-only.sh chuyển cụm đã cài mesh, lưu snapshot và kiểm đường web trước khi gỡ. scripts/05-install-istio.sh và 07-install-observability.sh đã vô hiệu hóa. Những cấu hình mesh/observability còn trong repo là lịch sử, không thuộc luồng triển khai hiện tại. Lịch sử đầy đủ nằm trong Git.
 

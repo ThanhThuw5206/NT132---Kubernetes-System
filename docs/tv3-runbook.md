@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-Giữ Calico; bỏ Istio/Kiali và addon Prometheus mesh. UC04 giữ PostgreSQL/PVC; UC05 chuyển sang sidecar ghi nhận truy cập Bookinfo và CronJob báo cáo. [Báo cáo và ôn bảo vệ](tv3-bao-cao.md), [bàn giao](tv3-handover.md), [kết quả](evidence/TV3-status.md). Không làm slide trong đợt này. UC05 sidecar mới chỉ được chuẩn bị/kiểm thử trên laptop, cần nghiệm thu cloud riêng.
+Giữ Calico; bỏ Istio/Kiali và addon Prometheus mesh. UC04 giữ PostgreSQL/PVC; UC05 dùng sidecar ghi nhận truy cập Bookinfo và CronJob báo cáo. [Báo cáo và ôn bảo vệ](tv3-bao-cao.md), [bàn giao](tv3-handover.md), [kết quả](evidence/TV3-status.md). UC05 đã được triển khai và kiểm chứng trên cloud, gồm hồi quy UC01–UC03; chờ xác nhận cá nhân và ký chéo độc lập. Các bước dưới dùng để tái hiện.
 
 ## Kiểm tra laptop
 
@@ -69,8 +69,13 @@ ban đầu, đổi metric CPU sang ContainerResource cho container productpage v
 cũ. Tạm dừng CronJob doanh thu/lượt truy cập cũ khi daily-access-report đã hoạt động.
 
 Rollback dùng đúng snapshot Service (selector và ports), template/image/replica productpage, số replica
-proxy và HPA/CronJob cũ. Chuyển đường web về trước, rồi phục hồi các workload. Giữ dữ liệu log mới và
+proxy và HPA/CronJob cũ. Bật lại proxy cũ, đợi Ready rồi mới đổi đường web về; sau đó phục hồi template
+ứng dụng và các chính sách từ snapshot. Giữ dữ liệu log mới và
 dữ liệu PostgreSQL cũ. Không chạy đồng thời hai bộ báo cáo như thể cùng một nguồn số liệu.
+
+Phiên chuyển đổi đã lưu snapshot trên cp-01 tại /var/backups/nt132-uc05/20261221T182044Z (0700).
+Proxy cũ đang 0 replica; dữ liệu PostgreSQL và các cấu hình cũ vẫn được giữ. Không chạy installer
+bookinfo-visits từ nhánh cũ lên cụm đã chuyển đổi, vì nó sẽ đổi đường web về mô hình proxy riêng.
 
 ### Cài receiver và thêm sidecar
 
@@ -102,9 +107,11 @@ trước khi apply workload. Manifest UC05 hiện dùng namespace bookinfo cố 
 Nếu còn CronJob doanh thu cũ, tạm dừng nó, giữ tài nguyên và bằng chứng lịch sử:
 
 ```bash
-if kubectl -n shop-db get cronjob daily-sales-report >/dev/null 2>&1; then
-  kubectl -n shop-db patch cronjob daily-sales-report --type=merge -p '{"spec":{"suspend":true}}'
-fi
+for OLD_REPORT in daily-sales-report daily-bookinfo-visits; do
+  if kubectl -n shop-db get cronjob "$OLD_REPORT" >/dev/null 2>&1; then
+    kubectl -n shop-db patch cronjob "$OLD_REPORT" --type=merge -p '{"spec":{"suspend":true}}'
+  fi
+done
 ```
 
 Luồng truy cập: NodePort 30080 → Service 9080 → sidecar 9081 → productpage 9080. Chỉ đếm yêu cầu
@@ -124,6 +131,7 @@ với total_requests, successful_requests (HTTP 2xx/3xx), client_errors (4xx), s
 Ngày không có sự kiện cho kết quả 0. Các lượt tạo báo cáo không ghi thêm sự kiện nên chạy lại không
 nhân đôi số liệu. Nếu cluster tắt qua giờ chạy, deadline 1 giờ không đảm bảo chạy bù mọi ngày;
 có thể đặt REPORT_DATE=YYYY-MM-DD cho một Job riêng khi dữ liệu ngày đó còn trong receiver.
+Lịch sử PostgreSQL của proxy cũ được giữ riêng, không nhập/trộn tự động vào báo cáo sidecar mới.
 
 ```bash
 curl -fsS http://10.20.0.11:30080/productpage >/dev/null

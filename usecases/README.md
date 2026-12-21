@@ -21,4 +21,4 @@ Giữ Calico, bỏ Istio. UC05 bật bằng `python3 scripts/prepare-bookinfo.py
 NodePort 30080 → Service 9080 → sidecar 9081 → ứng dụng 9080. Sidecar là init container có
 `restartPolicy: Always`, không phải proxy Istio. Báo cáo đếm yêu cầu `GET /productpage`, không đếm
 người dùng duy nhất. CronJob chạy 01:00 giờ Việt Nam, báo cáo ngày hôm trước. Bằng chứng doanh thu
-tháng 12 là của phiên bản UC05 cũ; phiên bản sidecar cần nghiệm thu cloud riêng.
+tháng 12 là của phiên bản UC05 cũ; bản sidecar có [bằng chứng cloud riêng](../docs/evidence/TV3-UC05-cronjob.md).

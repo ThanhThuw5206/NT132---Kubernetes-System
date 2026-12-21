@@ -68,6 +68,9 @@ k -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
 k -n bookinfo get pods -l app=productpage -o wide
 
 section 'HPA01 scale up'
+k -n bookinfo scale deploy/productpage-v1 --replicas=1
+k -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
+[[ "$(k -n bookinfo get deploy productpage-v1 -o jsonpath='{.spec.replicas}')" == 1 ]] || die 'HPA baseline must be one replica'
 k -n bookinfo apply -f usecases/uc03-hpa.yaml
 k -n bookinfo get hpa productpage
 k -n bookinfo apply -f usecases/uc03-load-generator.yaml

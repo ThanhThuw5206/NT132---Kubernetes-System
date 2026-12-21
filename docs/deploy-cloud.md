@@ -248,7 +248,7 @@ productpage: Service port/targetPort 9080, NodePort 30080, externalTrafficPolicy
 
 ## 9. Năm UC và TV3
 
-Theo [runbook chung](runbook-k8s-usecases.md), TV2 kiểm rolling update, self-healing, HPA; TV3 kiểm PostgreSQL/StatefulSet/PVC UC04 và sidecar/CronJob UC05. TV1 giữ metrics-server/local-path từ script 10. Theo [runbook TV3](tv3-runbook.md) để bật sidecar/receiver/PVC riêng, chuyển Service targetPort 9081 sau rollout, kiểm HTTP thật, lịch tự động và ca receiver lỗi. HPA đo riêng container productpage. UC05 mới cần nghiệm thu cloud; kết quả doanh thu cũ không thay bằng chứng truy cập.
+Theo [runbook chung](runbook-k8s-usecases.md), TV2 kiểm rolling update, self-healing, HPA; TV3 kiểm PostgreSQL/StatefulSet/PVC UC04 và sidecar/CronJob UC05. TV1 giữ metrics-server/local-path từ script 10. Theo [runbook TV3](tv3-runbook.md) để bật sidecar/receiver/PVC riêng, chuyển selector/targetPort Service sau rollout, kiểm HTTP thật, lịch tự động và ca receiver lỗi. HPA đo riêng container productpage. UC05 đã có bằng chứng cloud và hồi quy tại TV3-status; kết quả doanh thu cũ là lịch sử.
 
 ## 10. LB và kết thúc
 

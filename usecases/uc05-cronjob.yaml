@@ -10,6 +10,7 @@ metadata:
 spec:
   schedule: "0 1 * * *"
   timeZone: "Asia/Ho_Chi_Minh"
+  suspend: false
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3

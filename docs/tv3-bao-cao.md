@@ -4,7 +4,7 @@
 
 Đồ án kiểm chứng năm chức năng lõi Kubernetes trên ba VM Compute Engine tự dựng bằng kubeadm. Calico cung cấp mạng Pod, CoreDNS cung cấp DNS Service, Rancher hỗ trợ quản trị. Bản triển khai hiện tại chọn Calico và loại bỏ Istio; website Bookinfo đi trực tiếp qua Service NodePort của productpage, không qua service mesh.
 
-TV3 phụ trách UC04 (PostgreSQL StatefulSet/PVC trong shop-db) và UC05 (sidecar ghi nhận truy cập Bookinfo, CronJob báo cáo trong bookinfo). TV1 cung cấp local-path và metrics-server; TV2 dùng Bookinfo cho rolling update, tự phục hồi và HPA. UC05 mới được chuẩn bị trên laptop, cần nghiệm thu cloud riêng.
+TV3 phụ trách UC04 (PostgreSQL StatefulSet/PVC trong shop-db) và UC05 (sidecar ghi nhận truy cập Bookinfo, CronJob báo cáo trong bookinfo). TV1 cung cấp local-path và metrics-server; TV2 dùng Bookinfo cho rolling update, tự phục hồi và HPA. UC05 đã được triển khai/kiểm chứng cloud cùng hồi quy UC01–UC03; bằng chứng và trạng thái ký chéo tại TV3-status.
 
 Bảng sales là dữ liệu mô phỏng cho lưu trữ UC04. Bookinfo không phát sinh đơn hàng vào bảng này. UC05 mới lấy sự kiện HTTP thật tới GET /productpage thay cho dữ liệu doanh thu; số yêu cầu HTTP không phải số người dùng duy nhất.
 
@@ -52,7 +52,7 @@ concurrencyPolicy Forbid hạn chế chạy chồng; backoffLimit giới hạn t
 thời gian Job. Receiver lỗi hoặc báo cáo sai định dạng/ngày làm chương trình thoát lỗi, không in hoàn tất.
 Deadline chạy trễ là 1 giờ, không bảo đảm chạy bù mọi lịch khi cụm tắt dài ngày.
 
-| Ca | Cách kiểm chứng cần thực hiện trên cloud |
+| Ca | Cách kiểm chứng đã thực hiện trên cloud |
 |---|---|
 | SC01 | Gửi 5 yêu cầu thật tới productpage và 2 health check cùng nhãn lượt; receiver chỉ đếm 5 |
 | CJ01 | Job riêng đặt ngày hôm nay/nhãn lượt, báo cáo khớp các yêu cầu SC01 |
@@ -65,7 +65,7 @@ thật có run_id và không thay dữ liệu PostgreSQL UC04.
 
 Giới hạn: sự kiện chưa gửi trong emptyDir có thể mất khi Pod bị xóa hoặc VM hỏng. PVC local-path của
 receiver phụ thuộc node/ổ đĩa, chưa có HA, backup hay dọn log tự động. Cần đo lại ảnh hưởng của sidecar
-tới website và UC01–UC03 trên cụm trước khi kết luận đạt.
+tới website bằng số liệu hiệu năng riêng nếu cần đánh giá định lượng. Các thao tác UC01–UC03 đã được hồi quy trên cụm; chưa có kết quả đo liên tục về p95 hoặc tỷ lệ lỗi của lần rollout.
 
 ## 4. Vì sao giữ Calico và bỏ Istio
 

@@ -55,7 +55,7 @@ legend bottom
   Nét đứt = vòng điều khiển tự động (control loop) của Kubernetes.
   UC01 Deployment · UC02 kubelet+ReplicaSet · UC03 HPA+metrics-server
   UC04 StatefulSet+PVC+PV · UC05 sidecar+receiver/PVC+CronJob->Job
-  UC05 sidecar mới cần nghiệm thu cloud; vị trí receiver/Job ở đây là minh họa.
+  UC05 sidecar đã kiểm chứng cloud; vị trí receiver/Job ở đây là minh họa.
   metrics-server ghim cp-01; PV local-path gắn node đã cấp phát.
   Phân công TV3/wk-02 không ép DB chuyển node; các Pod khác do scheduler quyết định.
 endlegend

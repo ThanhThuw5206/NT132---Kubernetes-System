@@ -1,13 +1,40 @@
 # Bằng chứng UC05 — Job và CronJob được kích hoạt theo lịch
 
-## Phiên bản sidecar — chờ nghiệm thu cloud
+## Phiên bản sidecar — bằng chứng cloud
 
-UC05 hiện dùng access-logger trong Pod productpage, receiver/PVC riêng và daily-access-report trong
-bookinfo. Bộ kiểm chứng đã đổi sang SC01 (5 HTTP thật, không đếm health), CJ01 (Job báo cáo truy cập),
-CJ02 (controller tự tạo Job mỗi phút và báo cáo ngày hôm trước), CJ03 (receiver lỗi phải Failed).
-Xem [runbook](../tv3-runbook.md). Chưa có output cloud cho phiên bản này; không tái sử dụng số đơn,
-doanh thu hoặc kết quả 04/12 làm bằng chứng báo cáo lượt truy cập. Khi chạy mới, lưu result.json,
-sidecar-http.json, scheduled-job.json, storage.json và logs thật, rồi ghi người chạy/kiểm tra chéo.
+Lượt tv3-1221182154-7c2c9bb4 chạy 2026-12-22T01:21:54+07:00 đến 01:23:08+07:00.
+Codex thực thi theo yêu cầu trong phiên TV3; người dùng và thành viên kiểm tra chéo cần tự xác nhận.
+Kiến trúc: access-logger trong Pod productpage → receiver/PVC riêng → daily-access-report, namespace bookinfo.
+
+| Ca | Kết quả |
+|---|---|
+| SC01 | 5 GET /productpage thật có nhãn lượt, 2 health check; chỉ đếm 5, cả 5 HTTP 200 |
+| CJ01 | Job riêng đặt REPORT_DATE=2026-12-22 và REPORT_RUN_ID của lượt; trả đúng 5 yêu cầu |
+| CJ02 | CronJob demo mỗi phút được controller tạo Job có owner UID và scheduled timestamp; báo cáo ngày hôm trước |
+| CJ03 | Job gọi receiver URL không dùng được phải Failed, không in hoàn tất |
+| Receiver thay Pod | UID 0d30f8c4-6d53-48c0-b86e-0aadb602fc48 → 9ef95f6c-93c8-4685-8ea7-84ab1c1849c4; cùng PVC/PV, báo cáo vẫn có 5 |
+| Sau rollout/HPA | 5 sự kiện đã nhận còn nguyên dù Pod ứng dụng bị thay/co giãn |
+| Dọn | Không lỗi; chỉ xóa Job/CronJob thử thuộc lượt, giữ log HTTP thật và PVC |
+
+Kết quả SC01/CJ01 từ sidecar-http.json:
+
+```json
+{"date":"2026-12-22","timezone":"Asia/Ho_Chi_Minh","scope":"GET /productpage","total_requests":5,"successful_requests":5,"client_errors":0,"server_errors":0}
+```
+
+Job theo lịch demo: tv3-1221182154-7c2c9bb4-schedule-29964623, UID
+5737135d-f46c-4d1b-83dd-0aa2c29257af; owner CronJob UID 143d4c04-c357-4d0e-9c7e-e38ae8de81ee,
+controller=true, scheduled timestamp 2026-12-22T01:23:00+07:00. Lịch gốc giữ 01:00 Việt Nam.
+Báo cáo hôm trước trả 0 vì receiver mới chưa có dữ liệu ngày 21/12; không cộng truy cập ngày 22/12
+vào ngày 21/12 để có số đẹp. Số yêu cầu HTTP không phải số người truy cập duy nhất.
+
+PVC access-log-data UID 5e6c6f6e-fc9f-4c8e-8a9b-fecd30dd10ac, PV
+pvc-5e6c6f6e-fc9f-4c8e-8a9b-fecd30dd10ac. Sự kiện chưa gửi trong emptyDir vẫn có thể mất khi Pod bị xóa.
+
+Raw: .generated/tv3-sidecar-cloud-20261221T181815Z/cloud-evidence.tar.gz, gồm
+.cloud-evidence/tv3/result.json, sidecar-http.json, scheduled-job.json, receiver-persistence.json
+và after-app-rollouts-report.json. SHA256 và backup/đóng VM tại [TV3-status](TV3-status.md).
+Xem [runbook](../tv3-runbook.md) để tái hiện. Không dùng bằng chứng doanh thu phía dưới cho bản sidecar.
 
 ## Lịch sử — báo cáo doanh thu trước khi đổi UC05
 

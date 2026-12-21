@@ -1,6 +1,6 @@
 # Runbook vận hành — 5 UC chức năng lõi Kubernetes
 
-**Kiến trúc Calico, không Istio.** Chuyển cụm cũ theo [runbook TV3](tv3-runbook.md). UC05 mới báo cáo ngày hôm trước và fail-fast khi SQL lỗi. Chạy scripts/verify-tv3-usecases.py để kiểm cả lịch tự động và đối chứng lỗi.
+**Kiến trúc Calico, không Istio.** Chuyển cụm cũ theo [runbook TV3](tv3-runbook.md). UC05 sidecar báo cáo truy cập ngày hôm trước và thoát lỗi khi receiver không dùng được. Chạy scripts/verify-tv3-usecases.py để kiểm HTTP thật, lịch tự động và ca lỗi đối chứng.
 
 > Runbook thao tác **chính thức** cho định hướng hiện tại (rolling update, self-healing, HPA, StatefulSet/PVC, CronJob).
 > - Manifest: [../usecases/](../usecases/) · Sơ đồ: [../usecases/diagrams/](../usecases/diagrams/)
@@ -105,8 +105,8 @@ Không cần dọn (cụm tự về trạng thái đủ replicas).
 | **Dọn** | `k -n bookinfo delete job access-report-manual-001 --ignore-not-found` | Giữ PVC, receiver và CronJob gốc |
 
 Job mặc định báo cáo hôm qua nên không cộng truy cập vừa tạo hôm nay. Bộ kiểm chứng dùng Job riêng
-với REPORT_DATE hôm nay để đối chiếu 5 HTTP thật. Chưa có kết quả cloud của UC05 sidecar mới;
-bằng chứng doanh thu cũ chỉ là lịch sử. HPA UC03 dùng ContainerResource đo riêng container productpage.
+với REPORT_DATE hôm nay để đối chiếu 5 HTTP thật. UC05 sidecar đã chạy đạt trên cloud, xem
+[bằng chứng](evidence/TV3-UC05-cronjob.md); bằng chứng doanh thu cũ chỉ là lịch sử. HPA UC03 dùng ContainerResource đo riêng container productpage.
 
 ---
 

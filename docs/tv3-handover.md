@@ -24,10 +24,21 @@ TV2 không bật injection hoặc apply Gateway/VirtualService cũ. Pod productp
 
 Kết quả kỹ thuật và xác nhận cá nhân độc lập là hai việc riêng. Đọc log thật trước khi ghi người xác nhận/ngày giờ. Codex không tự ký thay thành viên khác. Slide được bỏ qua theo yêu cầu.
 
-UC05 sidecar mới được sửa/kiểm thử trên laptop, chưa triển khai hoặc nghiệm thu cloud. Log doanh thu
-04/12/2026 thuộc phiên bản trước. Cần xác minh SC01, CJ01–CJ03, dữ liệu log qua lần thay Pod receiver
-và hồi quy UC01–UC03. Receiver dùng local-path; sự kiện còn trong emptyDir có thể mất nếu Pod bị xóa
-khi chưa gửi xong. Chưa có HA/backup/dọn log tự động. Cuối phiên giữ hai PVC, dừng VM theo runbook.
+UC05 sidecar đã triển khai và kiểm chứng cloud: SC01, CJ01–CJ03, log qua lần thay Pod receiver và
+hồi quy UC01–UC03 đều đạt; HPA 1 → 5 → 1. Hai worker trả HTTP 200 sau hồi quy. Ba VM đã TERMINATED
+lúc 2026-12-22T01:36:25+07:00. Chi tiết/hash nguồn và archive tại [TV3-status](evidence/TV3-status.md).
+
+Giữ Deployment/ConfigMap bookinfo-visits ở 0 replica, bảng/role/Secret/PostgreSQL cũ và hai PVC.
+daily-sales-report và daily-bookinfo-visits đã suspend=true. HPA ban đầu được phục hồi với CPU metric
+ContainerResource cho productpage. Không chạy installer proxy cũ nếu chưa quyết định rollback.
+Snapshot Service/Deployment/ConfigMap/HPA/CronJob nằm ở /var/backups/nt132-uc05/20261221T182044Z
+trên cp-01, quyền 0700; bản raw trên laptop nằm trong .generated/tv3-sidecar-cloud-20261221T181815Z.
+
+Nếu rollback, bật proxy cũ và chờ Ready trước khi trả selector/ports Service về snapshot; sau đó phục
+hồi template productpage, HPA và giá trị suspend của từng CronJob. Không apply thẳng metadata UID/
+resourceVersion cũ lên tài nguyên đã được tạo lại; khôi phục spec với metadata đã làm sạch. Giữ dữ liệu
+SQLite mới, không xóa PVC hay bảng cũ. Sự kiện trong emptyDir chưa gửi vẫn có thể mất khi Pod bị xóa;
+receiver local-path chưa có HA/backup tự động/dọn log tự động. Ký chéo độc lập còn chờ thành viên xác nhận.
 
 Gói source dựa trên main 77de448, không dùng base cũ 17aaed9:
 

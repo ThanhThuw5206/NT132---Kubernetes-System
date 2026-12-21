@@ -75,5 +75,5 @@ flowchart TB
   JOB -->|báo cáo ngày hôm trước| LOG
 ```
 
-UC05 sidecar là thiết kế mới, cần nghiệm thu cloud. Vị trí các Pod/receiver trong sơ đồ rút gọn
+UC05 sidecar đã được kiểm chứng cloud; xem bằng chứng TV3. Vị trí các Pod/receiver trong sơ đồ rút gọn
 chỉ minh họa; scheduler quyết định theo tài nguyên và PVC. UC05 không còn include PostgreSQL UC04.

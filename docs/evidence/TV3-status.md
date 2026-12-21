@@ -1,16 +1,61 @@
 # Trạng thái TV3 — Calico, UC04 và UC05
 
-## UC05 mới — sidecar và báo cáo truy cập
+## UC05 sidecar — đã triển khai và kiểm chứng trên cloud
 
-Source đã chuyển sang sidecar access-logger → receiver/PVC → CronJob daily-access-report trong bookinfo.
-Báo cáo đếm GET /productpage theo ngày Việt Nam; không dùng doanh thu sales. Các thay đổi hiện nằm
-trên laptop, chưa triển khai hoặc chạy nghiệm thu cloud. Xem [runbook](../tv3-runbook.md).
+Phiên cloud: 2026-12-22T01:18:15+07:00 đến 01:36:25+07:00, theo session.json (Asia/Ho_Chi_Minh).
+Người dùng đã chọn chuyển từ proxy bookinfo-visits sang sidecar và giữ dữ liệu/cấu hình cũ để rollback.
+Source tại nhánh tv3/uc05-access-log-sidecar; [runbook](../tv3-runbook.md), [bàn giao](../tv3-handover.md).
 
-- Đã bổ sung kiểm thử HTTP loopback, lọc health/static, múi giờ, retry không đếm trùng và lỗi receiver.
-- Cần chạy SC01/CJ01–CJ03 trên cloud, kiểm log qua lần thay Pod receiver, rồi hồi quy UC01–UC03.
-- PostgreSQL/PVC UC04 không đổi; CronJob doanh thu cũ chỉ tạm dừng khi chuyển đổi theo runbook.
-- Những kết quả Đạt và trạng thái VM bên dưới thuộc phiên 04/12/2026, không phải xác minh hiện tại
-  hoặc bằng chứng cho UC05 sidecar mới. Không tự nâng trạng thái nghiệm thu từ các kiểm thử laptop.
+| Phần kiểm chứng | Kết quả thực tế |
+|---|---|
+| ST01/ST02 PostgreSQL | Pod thay mới; cùng PVC/PV; 3 dòng và fingerprint 3\|754c1403898fb23a108308482ac9650d không đổi |
+| SC01 | 5 GET /productpage thật và 2 health check cùng nhãn; báo cáo chỉ có 5 yêu cầu, đều HTTP 200 |
+| CJ01 | Job báo cáo hôm nay, đúng 5 yêu cầu của nhãn lượt |
+| CJ02 | Controller tự tạo Job từ CronJob demo mỗi phút; có owner UID và scheduled timestamp 01:23:00+07:00 |
+| CJ03 | Receiver URL lỗi làm Job Failed, không in hoàn tất; đây là lỗi đối chứng có chủ đích |
+| PVC log | Receiver đổi Pod UID; giữ PVC/PV và đủ 5 sự kiện đã nhận |
+| Sau rollout/HPA | 5 sự kiện có nhãn vẫn giữ nguyên dù các Pod ứng dụng cũ đã bị thay |
+| UC01–UC03 hồi quy | Rollout/rollback, restart do SIGTERM, tạo lại Pod và HPA 1 → 5 → 1 đạt |
+| Website sau hồi quy | Hai worker :30080 trả HTTP 200, đủ Reviewer1/Reviewer2 |
+| Nền tảng | CoreDNS/Rancher rollout Ready; 61 kiểm thử laptop đạt |
+
+Không suy ra zero downtime hoặc số người dùng duy nhất từ các kết quả trên. Kiểm tra SIGTERM chứng minh
+restart tiến trình, không tự nó chứng minh liveness probe thất bại. Xác nhận cá nhân và ký chéo độc lập còn chờ.
+
+## Cấu hình giữ lại và nguồn bằng chứng mới
+
+- Service productpage giữ UID/ClusterIP/NodePort 30080; selector chuyển từ app=bookinfo-visits sang
+  app=productpage, targetPort 9081 của native sidecar access-logger, chuyển tiếp đến app 9080.
+- Receiver lưu trên PVC access-log-data, UID 5e6c6f6e-fc9f-4c8e-8a9b-fecd30dd10ac, Bound.
+- Proxy bookinfo-visits còn nguyên Deployment/ConfigMap, replica=0. Giữ PostgreSQL/PVC, bảng, role và Secret cũ.
+  Bảng bookinfo_page_views lúc đầu có 0 dòng, sau có 4 dòng phát sinh khi kiểm tra đường web cũ; không bị xóa.
+- Hai CronJob cũ daily-sales-report và daily-bookinfo-visits đã suspend=true. Chỉ daily-access-report
+  dùng cho UC05 mới. Lịch sử cũ không tự nhập vào SQLite hay trộn với số liệu sidecar.
+- HPA ban đầu được phục hồi với min=1, max=5, target CPU 50%; metric chuyển sang ContainerResource
+  cho container productpage. Không giữ bộ tạo tải thử. Image ứng dụng về 1.20.3.
+- Backup riêng trên cp-01: /var/backups/nt132-uc05/20261221T182044Z, quyền thư mục 0700.
+  Có cấu hình Service/Deployment/ConfigMap/HPA/CronJob và bản dữ liệu cũ tại thời điểm kiểm tra;
+  Secret vận hành không đưa vào Git. PVC local-path vẫn phụ thuộc node/đĩa, chưa có HA/backup tự động.
+
+Raw lưu trên laptop trong .generated/tv3-sidecar-cloud-20261221T181815Z (ignored):
+
+- cloud-evidence.tar.gz — SHA256 2b8fcfbafbfd5e54db60f693c2b7c211ab8807ef2122ed254fde7cfe4d9611bd.
+- source.tar.gz — SHA256 3b7eb885295a6ba013e5897dae08aa66f5d203bab5981900fac845d63251739b; source ban đầu 6c066dd.
+- .cloud-evidence/tv3/result.json: lượt tv3-1221182154-7c2c9bb4, 6 kiểm tra true, passed=true, cleanup_errors=[].
+- .cloud-evidence/runtime-repair-sha256.json ghi code thực chạy sau sửa baseline HPA về 1 Pod;
+  scripts/tv1-crosscheck.sh có SHA256 b903b54e57ee21155b25870007c3f908e0c1842d9e6fcfa67052de0eda7d5b30.
+- legacy-cronjobs.json là bằng chứng bổ sung ngoài archive, ghi suspend của cả hai lịch cũ;
+  SHA256 567c624fa005e0b962151574c9833c9863b3eb836bbd4e3205c1363d555ab6c2.
+- uc01-uc03-regression.log giữ toàn bộ hồi quy. HPA bắt đầu từ 1 Pod, CPU tăng đến 269% so với request,
+  desired replicas lên 5; khi tắt tải, CPU về thấp và replicas về 1 sau thời gian ổn định.
+- Lượt .generated/tv3-sidecar-cloud-20261221T180918Z dừng ở guard phát hiện proxy khác, chưa đổi ứng dụng,
+  và đã tắt VM; không tính là lượt triển khai thành công.
+
+## VM cuối phiên sidecar
+
+Đã xác nhận cp-01, wk-01, wk-02 đều TERMINATED lúc 2026-12-22T01:36:25+07:00.
+Đây là mốc xác minh của phiên, không phải cơ chế tự tắt cho các buổi sau. Không xóa PVC để nghỉ lab.
+Các phần bên dưới là bằng chứng lịch sử trước khi chuyển UC05 sang sidecar.
 
 ## Bằng chứng lịch sử — trước khi chuyển UC05 sang sidecar
 
