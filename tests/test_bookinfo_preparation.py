@@ -14,6 +14,29 @@ spec.loader.exec_module(prepare)
 
 
 class BookinfoPreparationTests(unittest.TestCase):
+    def test_access_log_overlay_keeps_app_and_adds_native_sidecar_only_to_productpage(self):
+        source, _ = prepare.load_source()
+        values = prepare.resources('bookinfo', source, with_access_log=True)
+        items = values['workloads.json']['items']
+        service = next(item for item in items if item['kind'] == 'Service' and item['metadata']['name'] == 'productpage')
+        self.assertEqual(service['spec']['ports'][0]['targetPort'], 9081)
+        product = next(item for item in items if item['kind'] == 'Deployment' and item['metadata']['name'] == 'productpage-v1')
+        pod = product['spec']['template']['spec']
+        self.assertEqual(pod['containers'][0]['name'], 'productpage')
+        self.assertEqual(pod['containers'][0]['readinessProbe']['httpGet']['port'], 9080)
+        logger = pod['initContainers'][0]
+        self.assertEqual((logger['name'], logger['restartPolicy']), ('access-logger', 'Always'))
+        self.assertEqual(logger['startupProbe']['httpGet']['port'], 9081)
+        self.assertEqual(pod['securityContext']['fsGroup'], 1000)
+        self.assertTrue(all('initContainers' not in item['spec']['template']['spec'] for item in items
+                            if item['kind'] == 'Deployment' and item['metadata']['name'] != 'productpage-v1'))
+        patch = values['access-log-patch.json']
+        self.assertNotIn('replicas', patch['spec'])
+        self.assertNotIn('containers', patch['spec']['template']['spec'])
+        code = values['access-log-configmap.json']['data']['access_log.py']
+        self.assertEqual(product['spec']['template']['metadata']['annotations']['nt132.lab/access-log-sha256'],
+                         hashlib.sha256(code.encode('utf-8')).hexdigest())
+
     def test_locked_source_baseline_preserves_identity_and_six_deployments(self):
         source, lock = prepare.load_source()
         before = copy.deepcopy(source)

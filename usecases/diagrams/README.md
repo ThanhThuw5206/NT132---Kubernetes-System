@@ -28,14 +28,13 @@ flowchart LR
     UC2[UC02 Self-healing<br/>kubelet + ReplicaSet]
     UC3[UC03 Autoscaling<br/>HPA + metrics-server]
     UC4[UC04 Persistent storage<br/>StatefulSet + PVC]
-    UC5[UC05 Scheduled batch<br/>CronJob -> Job]
+    UC5[UC05 Access report<br/>sidecar + CronJob -> Job]
   end
   Dev --> UC1
   Dev --> UC3
   Ops --> UC3
   Ops --> UC4
   Ops --> UC5
-  UC5 -. include .-> UC4
 ```
 
 ### Kiến trúc triển khai (rút gọn)
@@ -52,7 +51,7 @@ flowchart TB
   end
 
   subgraph WK1[VM2 wk-01 · Worker]
-    PP1[productpage Pods<br/>UC01/02/03]
+    PP1[productpage + access-logger<br/>UC01/02/03/05]
     LG[load-generator UC03]
     MS[metrics-server UC03]
     KL1[kubelet: restart container<br/>fail liveness UC02]
@@ -61,6 +60,8 @@ flowchart TB
   subgraph WK2[VM3 wk-02 · Worker]
     PG[postgres-0 StatefulSet UC04]
     JOB[report Pod · Job UC05]
+    LOG[access-log-store UC05]
+    LOGPV[(PVC access-log-data UC05)]
     PV[(PV local-path<br/>PVC data-postgres-0 UC04)]
   end
 
@@ -69,5 +70,10 @@ flowchart TB
   KCM -. giữ replicas / rollout .-> PP1
   KCM -. tạo Job theo lịch .-> JOB
   PG --> PV
-  JOB -. SELECT doanh thu .-> PG
+  PP1 -->|sự kiện truy cập| LOG
+  LOG --> LOGPV
+  JOB -->|báo cáo ngày hôm trước| LOG
 ```
+
+UC05 sidecar là thiết kế mới, cần nghiệm thu cloud. Vị trí các Pod/receiver trong sơ đồ rút gọn
+chỉ minh họa; scheduler quyết định theo tài nguyên và PVC. UC05 không còn include PostgreSQL UC04.

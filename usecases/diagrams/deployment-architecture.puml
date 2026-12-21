@@ -21,7 +21,7 @@ node "VM1 · cp-01 (10.20.0.10)\nControl Plane · Taint NoSchedule" as CP {
 }
 
 node "VM2 · wk-01 (10.20.0.11)\nWorker" as WK1 {
-  rectangle "productpage Pod(s)\nUC01 rollout · UC02 self-heal\nUC03 scale (replica thay đổi)" <<pod>> as PP1
+  rectangle "productpage Pod(s) + access-logger\nUC01 rollout · UC02 self-heal\nUC03 scale · UC05 ghi GET /productpage" <<pod>> as PP1
   rectangle "load-generator Pod\n(UC03 tạo tải)" <<pod>> as LG
   rectangle "postgres-0 (StatefulSet, ns shop-db)\nUC04 — gắn PVC ổn định" <<pod>> as PG
   database "PersistentVolume (local-path)\nPVC data-postgres-0 — UC04" <<store>> as PV
@@ -29,8 +29,10 @@ node "VM2 · wk-01 (10.20.0.11)\nWorker" as WK1 {
 }
 
 node "VM3 · wk-02 (10.20.0.12)\nWorker" as WK2 {
-  rectangle "productpage Pod(s)\n(có thể được scheduler đặt tại đây)" <<pod>> as PP2
-  rectangle "report Pod (Job từ CronJob)\nUC05 — đọc PostgreSQL" <<pod>> as JOB
+  rectangle "productpage Pod(s) + access-logger\n(có thể được scheduler đặt tại đây)" <<pod>> as PP2
+  rectangle "access-log-store (Deployment, ns bookinfo)\nUC05 — gom log các replica" <<pod>> as LOGSTORE
+  database "PVC access-log-data (local-path)\nSQLite — sự kiện truy cập UC05" <<store>> as LOGPV
+  rectangle "report Pod (Job từ CronJob)\nUC05 — HTTP GET báo cáo từ receiver" <<pod>> as JOB
   rectangle "kubelet · containerd · calico" as KUBELET2
 }
 
@@ -44,12 +46,16 @@ HPAC ..> PP2 : scale replicas (UC03)
 KCM ..> PP1 : giữ đủ replicas (UC02)\nthay Pod khi rollout (UC01)
 KCM ..> JOB : tạo Job đúng lịch (UC05)
 PG --> PV : mount dữ liệu (UC04)
-JOB ..> PG : SELECT sum(amount) (UC05)
+PP1 --> LOGSTORE : sidecar gửi sự kiện HTTP
+PP2 --> LOGSTORE : sidecar gửi sự kiện HTTP
+LOGSTORE --> LOGPV : lưu sự kiện đã xác nhận
+JOB --> LOGSTORE : đọc báo cáo ngày hôm trước
 
 legend bottom
   Nét đứt = vòng điều khiển tự động (control loop) của Kubernetes.
   UC01 Deployment · UC02 kubelet+ReplicaSet · UC03 HPA+metrics-server
-  UC04 StatefulSet+PVC+PV · UC05 CronJob->Job
+  UC04 StatefulSet+PVC+PV · UC05 sidecar+receiver/PVC+CronJob->Job
+  UC05 sidecar mới cần nghiệm thu cloud; vị trí receiver/Job ở đây là minh họa.
   metrics-server ghim cp-01; PV local-path gắn node đã cấp phát.
   Phân công TV3/wk-02 không ép DB chuyển node; các Pod khác do scheduler quyết định.
 endlegend

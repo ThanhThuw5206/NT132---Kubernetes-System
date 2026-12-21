@@ -1,5 +1,16 @@
 # Bằng chứng UC05 — Job và CronJob được kích hoạt theo lịch
 
+## Phiên bản sidecar — chờ nghiệm thu cloud
+
+UC05 hiện dùng access-logger trong Pod productpage, receiver/PVC riêng và daily-access-report trong
+bookinfo. Bộ kiểm chứng đã đổi sang SC01 (5 HTTP thật, không đếm health), CJ01 (Job báo cáo truy cập),
+CJ02 (controller tự tạo Job mỗi phút và báo cáo ngày hôm trước), CJ03 (receiver lỗi phải Failed).
+Xem [runbook](../tv3-runbook.md). Chưa có output cloud cho phiên bản này; không tái sử dụng số đơn,
+doanh thu hoặc kết quả 04/12 làm bằng chứng báo cáo lượt truy cập. Khi chạy mới, lưu result.json,
+sidecar-http.json, scheduled-job.json, storage.json và logs thật, rồi ghi người chạy/kiểm tra chéo.
+
+## Lịch sử — báo cáo doanh thu trước khi đổi UC05
+
 | Trường | Giá trị |
 |---|---|
 | Phiên | TV3, Codex thực thi theo yêu cầu; xác nhận cá nhân/chữ ký độc lập còn chờ |

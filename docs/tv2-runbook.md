@@ -8,6 +8,11 @@
 > Runbook tổng hợp cả 5 UC: [runbook-k8s-usecases.md](runbook-k8s-usecases.md). Manifest: [../usecases/](../usecases/). Giải thích để bảo vệ: [tv2-giai-thich.md](tv2-giai-thich.md).
 > *(Phần SVC01–03 / mTLS / AuthorizationPolicy trong các bản trước là hướng cũ — không còn thuộc phần TV2.)*
 
+UC05 mới thêm native sidecar access-logger vào productpage, không phải Istio. HPA hiện dùng
+ContainerResource đo riêng CPU container productpage. Khi TV3 bật UC05, Service targetPort chuyển
+9081; chỉ rollback về revision có sidecar hoặc chuyển Service về 9080 trước. Chạy lại UC01–UC03
+để kiểm ảnh hưởng của logger, không dùng kết quả lịch sử để kết luận phiên bản mới đã đạt.
+
 ## 0. Vào cụm
 
 Trên `cp-01` (qua IAP/SSH, xem [runbook hằng ngày](bat-tat-lab.md)), dùng kubeconfig admin:

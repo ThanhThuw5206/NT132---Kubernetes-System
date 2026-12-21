@@ -2,7 +2,7 @@
 
 > Cập nhật **04/12/2026** (phần TV3). Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
 >
-> **✅ Về kỹ thuật: cả 5 UC đã chạy ĐẠT trên cụm thật.** Việc còn lại chủ yếu là **ký chéo + báo cáo/slide + dọn điều kiện nền cho cụm tái dựng được.**
+> UC01–UC04 có bằng chứng lịch sử trên cụm. **UC05 đã đổi từ doanh thu sang sidecar/báo cáo truy cập trên laptop; cần triển khai và nghiệm thu cloud lại**, không dùng kết quả bản doanh thu cho bản mới.
 
 ## Tình trạng 5 UC
 
@@ -12,7 +12,7 @@
 | UC02 | Self-healing | TV2 | ✅ Đạt | [evidence/TV2-UC02-self-healing.md](evidence/TV2-UC02-self-healing.md) |
 | UC03 | HPA autoscaling | TV2 | ✅ Đạt | [evidence/TV2-UC03-hpa.md](evidence/TV2-UC03-hpa.md) |
 | UC04 | StatefulSet + PVC | TV3 | ✅ Đạt* | [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) |
-| UC05 | CronJob | TV3 | ✅ Đạt* | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
+| UC05 | Sidecar + CronJob báo cáo truy cập | TV3 | Chờ cloud bản mới | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
 
 \* UC04/UC05 chạy hộ trên cụm ngày 03/12; **TV3 đã chạy lại bằng Codex ngày 04/12; chờ xác nhận cá nhân và ký chéo** (xem dưới).
 
@@ -45,6 +45,13 @@
 - [x] Hồi quy các UC sau khi bỏ mesh; kết quả tại [TV3-status](evidence/TV3-status.md).
 - [ ] Cá nhân TV3 xác nhận lần chạy; TV1/TV2 ký chéo độc lập trên kiến trúc mới. Log Codex không thay chữ ký.
 - Slide UC04/UC05: bỏ qua theo yêu cầu, không đánh dấu đã làm.
+
+UC05 chuyển sang sidecar (những ô hoàn thành phía trên thuộc phiên bản doanh thu cũ):
+
+- [x] Sửa source, manifest, bộ kiểm chứng và hướng dẫn theo log GET /productpage; giữ riêng UC04.
+- [ ] Triển khai receiver/PVC/sidecar, chuyển Service targetPort 9081, tạm dừng CronJob doanh thu cũ.
+- [ ] Chạy SC01/CJ01–CJ03, kiểm log sau khi thay Pod receiver, thu bằng chứng thật và ký chéo.
+- [ ] Hồi quy UC01–UC03; HPA phải dùng ContainerResource đo container productpage.
 
 ---
 

@@ -1,5 +1,19 @@
 # Trạng thái TV3 — Calico, UC04 và UC05
 
+## UC05 mới — sidecar và báo cáo truy cập
+
+Source đã chuyển sang sidecar access-logger → receiver/PVC → CronJob daily-access-report trong bookinfo.
+Báo cáo đếm GET /productpage theo ngày Việt Nam; không dùng doanh thu sales. Các thay đổi hiện nằm
+trên laptop, chưa triển khai hoặc chạy nghiệm thu cloud. Xem [runbook](../tv3-runbook.md).
+
+- Đã bổ sung kiểm thử HTTP loopback, lọc health/static, múi giờ, retry không đếm trùng và lỗi receiver.
+- Cần chạy SC01/CJ01–CJ03 trên cloud, kiểm log qua lần thay Pod receiver, rồi hồi quy UC01–UC03.
+- PostgreSQL/PVC UC04 không đổi; CronJob doanh thu cũ chỉ tạm dừng khi chuyển đổi theo runbook.
+- Những kết quả Đạt và trạng thái VM bên dưới thuộc phiên 04/12/2026, không phải xác minh hiện tại
+  hoặc bằng chứng cho UC05 sidecar mới. Không tự nâng trạng thái nghiệm thu từ các kiểm thử laptop.
+
+## Bằng chứng lịch sử — trước khi chuyển UC05 sang sidecar
+
 Cập nhật 04/12/2026 (Asia/Saigon). Nguồn kiểm chứng: main 77de448 và bộ thay đổi Calico-only; đối chiếu hash source runtime ở phần bằng chứng bên dưới. Slide được bỏ qua theo yêu cầu.
 
 ## Kiến trúc đã kiểm chứng

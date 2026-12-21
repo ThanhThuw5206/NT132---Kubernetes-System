@@ -94,14 +94,19 @@ Không cần dọn (cụm tự về trạng thái đủ replicas).
 
 ---
 
-## 7. UC05 — CronJob (TV3)
+## 7. UC05 — Sidecar và CronJob báo cáo truy cập (TV3)
 
 | Bước | Lệnh | Kỳ vọng |
 |---|---|---|
-| Apply | `k apply -f usecases/uc05-cronjob.yaml` | `k -n shop-db get cronjob` → `SCHEDULE 0 1 * * *` |
-| Chạy thử | `k -n shop-db create job --from=cronjob/daily-sales-report report-manual-001` ; `k -n shop-db wait --for=condition=complete job/report-manual-001 --timeout=120s` | Job `Complete` |
-| Xem báo cáo | `k -n shop-db logs job/report-manual-001` | dòng `ngay | so_don | doanh_thu` |
-| **Dọn** | `k -n shop-db delete job report-manual-001 --ignore-not-found` | — |
+| Chuẩn bị | Theo phần UC05 của [runbook TV3](tv3-runbook.md): ConfigMap, receiver/PVC, sidecar, sau đó targetPort 9081 | Web hoạt động, sidecar Ready, PVC Bound |
+| Chạy thử | `k -n bookinfo create job --from=cronjob/daily-access-report access-report-manual-001` ; `k -n bookinfo wait --for=condition=complete job/access-report-manual-001 --timeout=150s` | Job Complete |
+| Xem báo cáo | `k -n bookinfo logs job/access-report-manual-001` | JSON ngày hôm trước và total_requests; không phải doanh thu |
+| Kiểm chứng | `python3 scripts/verify-tv3-usecases.py --output .generated/tv3-LUOT_MOI` | ST01/ST02, SC01, CJ01–CJ03; giữ output thật |
+| **Dọn** | `k -n bookinfo delete job access-report-manual-001 --ignore-not-found` | Giữ PVC, receiver và CronJob gốc |
+
+Job mặc định báo cáo hôm qua nên không cộng truy cập vừa tạo hôm nay. Bộ kiểm chứng dùng Job riêng
+với REPORT_DATE hôm nay để đối chiếu 5 HTTP thật. Chưa có kết quả cloud của UC05 sidecar mới;
+bằng chứng doanh thu cũ chỉ là lịch sử. HPA UC03 dùng ContainerResource đo riêng container productpage.
 
 ---
 
@@ -110,7 +115,7 @@ Không cần dọn (cụm tự về trạng thái đủ replicas).
 k -n bookinfo delete -f usecases/uc03-hpa.yaml --ignore-not-found
 k -n bookinfo delete -f usecases/uc03-load-generator.yaml --ignore-not-found
 k -n bookinfo scale deploy/productpage-v1 --replicas=1
-k -n shop-db delete job report-manual-001 --ignore-not-found
+k -n bookinfo delete job access-report-manual-001 --ignore-not-found
 # k delete namespace shop-db      # CHỈ khi muốn xóa cả dữ liệu PostgreSQL
 # Tắt VM (Cloud Shell):
 gcloud compute instances stop wk-01 wk-02 cp-01 --project=nt132-kubernetes-513805 --zone=asia-southeast1-a
@@ -126,5 +131,5 @@ gcloud compute instances stop wk-01 wk-02 cp-01 --project=nt132-kubernetes-51380
 | `rollout status` treo ở bản lỗi | Đúng thiết kế (`maxUnavailable: 0`) → `rollout undo`. |
 | PVC `Pending` | Chưa có StorageClass → mục 2.3. |
 | CronJob không tạo Job | Sai `schedule`/`timeZone` (cụm 1.35 hỗ trợ `timeZone`). |
-| Job lỗi kết nối DB | `postgres` chưa Ready / sai `postgres-secret`. |
+| Job UC05 lỗi kết nối receiver | Kiểm access-log-store Ready, PVC Bound, ConfigMap/code và Service nội bộ; UC05 mới không dùng postgres-secret. |
 | `kill 1` không restart | Thử `-- sh -c 'kill -9 1'` hoặc xóa Pod để minh họa ReplicaSet. |

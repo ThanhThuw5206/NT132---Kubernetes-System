@@ -4,9 +4,9 @@
 
 Đồ án kiểm chứng năm chức năng lõi Kubernetes trên ba VM Compute Engine tự dựng bằng kubeadm. Calico cung cấp mạng Pod, CoreDNS cung cấp DNS Service, Rancher hỗ trợ quản trị. Bản triển khai hiện tại chọn Calico và loại bỏ Istio; website Bookinfo đi trực tiếp qua Service NodePort của productpage, không qua service mesh.
 
-TV3 phụ trách UC04 (PostgreSQL chạy bằng StatefulSet và sử dụng PVC/PV) và UC05 (CronJob tạo Job tổng hợp doanh thu). Các tình huống dùng namespace shop-db, không chèn proxy. TV1 cung cấp StorageClass local-path và metrics-server; TV2 dùng Bookinfo cho rolling update, tự phục hồi và HPA.
+TV3 phụ trách UC04 (PostgreSQL StatefulSet/PVC trong shop-db) và UC05 (sidecar ghi nhận truy cập Bookinfo, CronJob báo cáo trong bookinfo). TV1 cung cấp local-path và metrics-server; TV2 dùng Bookinfo cho rolling update, tự phục hồi và HPA. UC05 mới được chuẩn bị trên laptop, cần nghiệm thu cloud riêng.
 
-Bảng sales là dữ liệu mô phỏng do nhóm tạo để kiểm chứng lưu trữ và tác vụ theo lịch. Bookinfo hiện không phát sinh đơn hàng hoặc ghi vào bảng này; không trình bày đây là hệ thống doanh thu thương mại đã tích hợp hoàn chỉnh.
+Bảng sales là dữ liệu mô phỏng cho lưu trữ UC04. Bookinfo không phát sinh đơn hàng vào bảng này. UC05 mới lấy sự kiện HTTP thật tới GET /productpage thay cho dữ liệu doanh thu; số yêu cầu HTTP không phải số người dùng duy nhất.
 
 ## 2. UC04 — Giữ dữ liệu qua lần thay Pod
 
@@ -31,28 +31,45 @@ Kiểm chứng ST01 so sánh dữ liệu trước và sau khi xóa Pod, đồng 
 
 Giới hạn: local-path phụ thuộc đĩa và node chứa dữ liệu. Thử nghiệm này chứng minh khả năng phục hồi sau khi thay Pod trên hạ tầng lưu trữ còn nguyên, **không chứng minh HA, phục hồi khi mất VM/đĩa, hay thay thế backup**. Không xóa namespace, PVC hoặc PV để mô phỏng xóa Pod.
 
-## 3. UC05 — Báo cáo doanh thu theo lịch
+## 3. UC05 — Sidecar và báo cáo truy cập theo lịch
 
-Job quản lý một lần chạy đến khi hoàn thành. CronJob quản lý lịch tạo những Job đó. CronJob daily-sales-report chạy lúc 01:00 theo Asia/Ho_Chi_Minh, đọc bảng sales và tổng hợp **ngày hôm trước theo giờ Việt Nam**. Job chạy trong shop-db và gọi PostgreSQL bằng tên Service postgres.
+Khi bật UC05, Service productpage chuyển yêu cầu đến cổng 9081 của sidecar access-logger, rồi sidecar
+chuyển tiếp đến ứng dụng localhost:9080 trong cùng Pod. Sidecar ghi nhận GET /productpage gồm thời điểm,
+HTTP status, Pod và event ID; không lưu cookie, query string, IP hay nội dung đăng nhập. Health check và
+static không được cộng. Đây là sidecar của nhóm, không phải Istio.
 
-SQL dùng khoảng thời gian nửa kín: từ 00:00 ngày báo cáo, có bao gồm mốc đầu, đến trước 00:00 ngày tiếp theo. Cách này tránh lấy lẫn dữ liệu ngày khác và tránh đếm trùng mốc cuối. PGOPTIONS đặt múi giờ phiên PostgreSQL thành Asia/Ho_Chi_Minh; timeZone của CronJob chỉ điều khiển lịch tạo Job, không tự thay đổi múi giờ truy vấn SQL.
+Sidecar nằm trong initContainers với restartPolicy Always, khởi động trước và dừng sau container ứng dụng.
+Sự kiện được xếp hàng trên emptyDir và gửi tới Service access-log-store. Receiver gom log từ các replica,
+ghi SQLite trên PVC riêng access-log-data. Event ID tránh đếm trùng khi gửi lại. Các container dùng lại
+image productpage có Python và chỉ dùng standard library; không sửa source upstream hay schema PostgreSQL.
 
-concurrencyPolicy: Forbid tránh các lần theo lịch của cùng CronJob chạy chồng nhau. backoffLimit giới hạn số lần thử lại; activeDeadlineSeconds giới hạn thời gian một Job. Script dùng set -eu và psql -X -v ON_ERROR_STOP=1 để lỗi truy vấn làm tác vụ thất bại, thay vì bị dòng thông báo thành công ở cuối che mất.
+CronJob daily-access-report chạy 01:00 Asia/Ho_Chi_Minh. Mỗi Job đọc báo cáo ngày hôm trước từ receiver,
+in JSON ra log: tổng yêu cầu, số HTTP 2xx/3xx, lỗi 4xx, lỗi 5xx và số yêu cầu theo Pod. Ngày được tính
+theo UTC+7 trong chương trình; timeZone của CronJob chỉ điều khiển lịch. REPORT_DATE cho phép Job riêng
+kiểm tra hoặc chạy lại một ngày cụ thể. Báo cáo là thao tác đọc, chạy lại không nhân đôi sự kiện.
 
-Các ca kiểm chứng:
+concurrencyPolicy Forbid hạn chế chạy chồng; backoffLimit giới hạn thử lại; activeDeadlineSeconds giới hạn
+thời gian Job. Receiver lỗi hoặc báo cáo sai định dạng/ngày làm chương trình thoát lỗi, không in hoàn tất.
+Deadline chạy trễ là 1 giờ, không bảo đảm chạy bù mọi lịch khi cụm tắt dài ngày.
 
-| Ca | Cách chứng minh |
+| Ca | Cách kiểm chứng cần thực hiện trên cloud |
 |---|---|
-| CJ01 | Tạo Job thủ công từ mẫu CronJob; kiểm tra ngày, số đơn và tổng tiền đúng với dữ liệu đối chứng |
-| CJ02 | Tạo CronJob demo tên riêng, lịch mỗi phút; đợi controller tự tạo Job, kiểm tra owner UID, lastScheduleTime và scheduled timestamp |
-| CJ03 bổ sung | Dùng Job đối chứng riêng gọi database không tồn tại; Job phải Failed và không in thông báo hoàn tất |
-| Lọc ngày | Thêm dữ liệu thử ngày hôm trước, hôm nay và hai ngày trước; báo cáo chỉ cộng đúng ngày hôm trước |
+| SC01 | Gửi 5 yêu cầu thật tới productpage và 2 health check cùng nhãn lượt; receiver chỉ đếm 5 |
+| CJ01 | Job riêng đặt ngày hôm nay/nhãn lượt, báo cáo khớp các yêu cầu SC01 |
+| CJ02 | CronJob demo mỗi phút; kiểm owner UID, lastScheduleTime, scheduled timestamp và ngày hôm trước |
+| CJ03 | Job riêng gọi receiver URL lỗi phải Failed, không in hoàn tất |
 
-Dữ liệu thử có tiền tố riêng cho mỗi lượt. Sau kiểm tra, bộ chạy xóa đúng dữ liệu và tài nguyên do lượt đó tạo, rồi so sánh lại fingerprint dữ liệu ban đầu. CronJob gốc, StatefulSet, PVC và dữ liệu có sẵn được giữ lại. Kết quả chạy tay chỉ chứng minh chương trình của Job; chỉ CJ02 mới bổ sung bằng chứng controller thực sự tạo Job theo lịch.
+Fixtures laptop kiểm ranh giới 00:00 Việt Nam, ngày không có dữ liệu, nhiều Pod, retry và đọc lại đĩa;
+không thay bằng chứng truy cập thật. Bộ kiểm chứng cloud chỉ dọn Job/CronJob thuộc lượt thử, giữ log HTTP
+thật có run_id và không thay dữ liệu PostgreSQL UC04.
+
+Giới hạn: sự kiện chưa gửi trong emptyDir có thể mất khi Pod bị xóa hoặc VM hỏng. PVC local-path của
+receiver phụ thuộc node/ổ đĩa, chưa có HA, backup hay dọn log tự động. Cần đo lại ảnh hưởng của sidecar
+tới website và UC01–UC03 trên cụm trước khi kết luận đạt.
 
 ## 4. Vì sao giữ Calico và bỏ Istio
 
-Calico đang triển khai mạng Pod giữa các VM, là nền cho kết nối website và cơ sở dữ liệu. Istio bổ sung service mesh, mTLS và điều khiển lưu lượng, nhưng không phải điều kiện để kiểm chứng năm chức năng Kubernetes đã chọn. Loại bỏ mesh giúp quy kết kết quả cho Deployment, kubelet, HPA, StatefulSet/PVC và CronJob rõ hơn, giảm thành phần cần vận hành và giải thích.
+Calico cung cấp mạng Pod giữa các VM cho website, cơ sở dữ liệu và gửi log UC05. Istio không phải điều kiện để kiểm chứng các chức năng đã chọn. Sidecar logging UC05 không đưa Istio/mTLS/Kiali trở lại cụm. HPA dùng ContainerResource để đo riêng CPU container productpage, tránh tài nguyên logger làm thay đổi ngưỡng ứng dụng.
 
 Bookinfo vẫn sử dụng image từ nguồn upstream Istio. Tên registry và ISTIO_VERSION trong source lock chỉ ghi nguồn gốc ứng dụng, không đồng nghĩa cụm đang chạy Istio. metrics-server được giữ vì HPA cần Resource Metrics API; Kiali và bộ Prometheus addon chỉ phục vụ mesh cũ được loại khỏi kiến trúc hiện tại. Rancher sử dụng ingress Traefik riêng, độc lập với gateway Istio đã bỏ.
 
@@ -66,9 +83,11 @@ Bookinfo vẫn sử dụng image từ nguồn upstream Istio. Tên registry và 
 
 **CronJob khác Job thế nào?** CronJob đặt lịch; Job là một lần chạy cụ thể. Tạo Job thủ công từ CronJob không chứng minh bộ lập lịch đã kích hoạt.
 
-**01:00 giờ Việt Nam có làm SQL dùng giờ Việt Nam không?** Không. Lịch dùng timeZone; truy vấn dùng múi giờ phiên PostgreSQL, được đặt riêng bằng PGOPTIONS.
+**01:00 giờ Việt Nam có tự làm chương trình dùng giờ Việt Nam không?** Không. CronJob dùng timeZone cho lịch; chương trình UC05 tự chuyển thời điểm sự kiện và tính ngày báo cáo theo UTC+7.
 
 **Job Complete có đủ chứng minh báo cáo đúng không?** Chưa. Cần kiểm tra nội dung, số liệu, ngày báo cáo và ca lỗi để tránh thành công giả.
+
+**HPA giảm Pod có làm mất log không?** Sự kiện receiver đã xác nhận nằm trên PVC riêng. Sự kiện chưa gửi còn trong Pod có thể mất nếu Pod bị xóa trước khi chuyển thành công; không tuyên bố giữ được mọi log trong mọi sự cố.
 
 **Có phải dữ liệu đã được backup hoặc có HA?** Chưa. local-path và một replica chỉ đáp ứng phạm vi thử thay Pod khi node/đĩa còn hoạt động.
 
@@ -76,4 +95,4 @@ Bookinfo vẫn sử dụng image từ nguồn upstream Istio. Tên registry và 
 
 Lệnh, điều kiện chạy, dọn tài nguyên: [runbook TV3](tv3-runbook.md). Kết quả thật ghi tại [UC04](evidence/TV3-UC04-postgres.md), [UC05](evidence/TV3-UC05-cronjob.md) và [trạng thái TV3](evidence/TV3-status.md). Không dùng phần mô tả thiết kế này thay output cloud hoặc chữ ký kiểm tra chéo.
 
-Tham khảo: [StatefulSet](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/), [PersistentVolume](https://kubernetes.io/docs/concepts/storage/persistent-volumes/), [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/), [psql](https://www.postgresql.org/docs/16/app-psql.html).
+Tham khảo: [StatefulSet](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/), [PersistentVolume](https://kubernetes.io/docs/concepts/storage/persistent-volumes/), [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/), [sidecar](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/), [HPA ContainerResource](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#container-resource-metrics).

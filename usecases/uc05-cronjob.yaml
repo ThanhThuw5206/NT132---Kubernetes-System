@@ -1,19 +1,17 @@
-# UC05 — Chạy tác vụ tổng hợp báo cáo theo lịch (CronJob)
-# Đến 01:00 giờ Việt Nam mỗi ngày, Kubernetes tạo một Job chạy chương trình
-# tổng hợp doanh thu NGÀY HÔM TRƯỚC theo giờ Việt Nam từ bảng sales (UC04).
-#
-# Áp dụng:        kubectl apply -f uc05-cronjob.yaml
-# Chạy thử ngay:  kubectl -n shop-db create job --from=cronjob/daily-sales-report report-manual-001
-# Xem kết quả:    kubectl -n shop-db logs job/report-manual-001
+# UC05 — Sidecar ghi nhận GET /productpage; CronJob báo cáo ngày hôm trước.
+# Trước khi apply: sinh/apply access-log-configmap.json bằng
+# python3 scripts/prepare-bookinfo.py --with-access-log (xem docs/tv3-runbook.md).
+# Receiver dùng PVC riêng; không thay đổi PostgreSQL/PVC của UC04.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: daily-sales-report
-  namespace: shop-db
+  name: daily-access-report
+  namespace: bookinfo
 spec:
-  schedule: "0 1 * * *"            # 01:00 mỗi ngày
-  timeZone: "Asia/Ho_Chi_Minh"    # K8s >= 1.27 (cụm đang chạy v1.35 -> OK)
-  concurrencyPolicy: Forbid       # không chạy chồng nếu lần trước chưa xong
+  schedule: "0 1 * * *"
+  timeZone: "Asia/Ho_Chi_Minh"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
   jobTemplate:
@@ -21,26 +19,107 @@ spec:
       backoffLimit: 2
       activeDeadlineSeconds: 120
       template:
+        metadata:
+          labels:
+            app: access-report
         spec:
+          automountServiceAccountToken: false
           restartPolicy: Never
           containers:
             - name: report
-              image: postgres:16
-              envFrom:
-                - secretRef:
-                    name: postgres-secret
+              image: registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.3
+              command: ["python3", "-u", "/opt/uc05/access_log.py", "report"]
               env:
-                - name: PGOPTIONS
-                  value: "-c timezone=Asia/Ho_Chi_Minh"
+                - name: LOG_STORE_URL
+                  value: "http://access-log-store.bookinfo.svc.cluster.local:8080"
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
               resources:
                 requests: {cpu: 50m, memory: 64Mi}
                 limits: {cpu: 250m, memory: 128Mi}
-              command: ["/bin/sh", "-c"]
-              args:
-                - |
-                  set -eu
-                  echo "Bắt đầu báo cáo ngày hôm trước theo Asia/Ho_Chi_Minh"
-                  export PGPASSWORD="$POSTGRES_PASSWORD"
-                  psql -X -v ON_ERROR_STOP=1 -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -A -F' | ' \
-                    -c "SELECT current_date - 1 AS ngay, count(*) AS so_don, coalesce(sum(amount),0) AS doanh_thu FROM sales WHERE created_at >= (current_date - 1)::timestamptz AND created_at < current_date::timestamptz;"
-                  echo "Hoàn tất báo cáo."
+              volumeMounts:
+                - name: code
+                  mountPath: /opt/uc05
+                  readOnly: true
+          volumes:
+            - name: code
+              configMap:
+                name: uc05-access-log
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: access-log-data
+  namespace: bookinfo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: access-log-store
+  namespace: bookinfo
+spec:
+  selector:
+    app: access-log-store
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: access-log-store
+  namespace: bookinfo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: access-log-store
+  template:
+    metadata:
+      labels:
+        app: access-log-store
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: receiver
+          image: registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.3
+          command: ["python3", "-u", "/opt/uc05/access_log.py", "receiver"]
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          startupProbe:
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 5
+          volumeMounts:
+            - name: code
+              mountPath: /opt/uc05
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: code
+          configMap:
+            name: uc05-access-log
+        - name: data
+          persistentVolumeClaim:
+            claimName: access-log-data
