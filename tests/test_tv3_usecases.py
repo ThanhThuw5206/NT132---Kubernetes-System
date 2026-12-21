@@ -17,8 +17,8 @@ BASH = shutil.which('bash') or ('C:/Program Files/Git/bin/bash.exe' if os.name =
 
 class ReportChecks(unittest.TestCase):
     def test_parse_actual_report_and_reject_non_results(self):
-        self.assertEqual(checks.report_row('header\n2026-12-03 | 3 | 435000\n(1 row)')[1:], (3, 435000))
-        for text in ('ERROR: connection failed', 'ngay | so_don | doanh_thu', '2026-02-30 | 3 | 1'):
+        self.assertEqual(checks.report_row('ngay | luot_truy_cap\n2026-12-03 | 3\n(1 row)'), ('2026-12-03', 3))
+        for text in ('ERROR: connection failed', 'ngay | luot_truy_cap', '2026-02-30 | 3', '2026-12-03 | -1'):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 checks.report_row(text)
 
@@ -28,7 +28,7 @@ class ReportChecks(unittest.TestCase):
         body = source.split('                - |\n', 1)[1]
         body = '\n'.join(line[18:] for line in body.splitlines())
         prefix = 'psql() { echo "mock database failure" >&2; return 2; }\n'
-        result = subprocess.run([BASH], input=prefix + body, text=True, encoding='utf-8', capture_output=True, timeout=15,
+        result = subprocess.run([BASH], input=prefix + body + '\n', text=True, encoding='utf-8', capture_output=True, timeout=15,
                                 env=dict(os.environ, POSTGRES_USER='shop', POSTGRES_PASSWORD='dummy', POSTGRES_DB='shop'))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('mock database failure', result.stderr)

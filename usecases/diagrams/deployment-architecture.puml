@@ -11,6 +11,9 @@ skinparam rectangle {
 }
 
 actor "Kỹ sư DevOps\n/ Đội vận hành" as Admin
+actor "Người đọc Bookinfo" as Reader
+rectangle "Service productpage\nNodePort 30080" as WEB
+rectangle "Service productpage-origin\nClusterIP 9080" as ORIGIN
 
 node "VM1 · cp-01 (10.20.0.10)\nControl Plane · Taint NoSchedule" as CP {
   rectangle "kube-apiserver :6443" as API
@@ -31,6 +34,7 @@ node "VM2 · wk-01 (10.20.0.11)\nWorker" as WK1 {
 node "VM3 · wk-02 (10.20.0.12)\nWorker" as WK2 {
   rectangle "productpage Pod(s)\n(có thể được scheduler đặt tại đây)" <<pod>> as PP2
   rectangle "report Pod (Job từ CronJob)\nUC05 — đọc PostgreSQL" <<pod>> as JOB
+  rectangle "bookinfo-visits Pod\nUC05 — ghi lượt tải trang" <<pod>> as VISITS
   rectangle "kubelet · containerd · calico" as KUBELET2
 }
 
@@ -44,7 +48,13 @@ HPAC ..> PP2 : scale replicas (UC03)
 KCM ..> PP1 : giữ đủ replicas (UC02)\nthay Pod khi rollout (UC01)
 KCM ..> JOB : tạo Job đúng lịch (UC05)
 PG --> PV : mount dữ liệu (UC04)
-JOB ..> PG : SELECT sum(amount) (UC05)
+Reader --> WEB
+WEB --> VISITS
+VISITS --> ORIGIN
+ORIGIN --> PP1
+ORIGIN --> PP2
+VISITS --> PG : lưu lượt vào bookinfo_page_views
+JOB --> PG : đếm lượt ngày hôm trước
 
 legend bottom
   Nét đứt = vòng điều khiển tự động (control loop) của Kubernetes.

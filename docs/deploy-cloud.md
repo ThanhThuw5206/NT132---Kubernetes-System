@@ -248,7 +248,7 @@ productpage: Service port/targetPort 9080, NodePort 30080, externalTrafficPolicy
 
 ## 9. Năm UC và TV3
 
-Theo [runbook chung](runbook-k8s-usecases.md), TV2 kiểm rolling update, self-healing, HPA; TV3 kiểm PostgreSQL/StatefulSet/PVC và CronJob. TV1 giữ metrics-server/local-path từ script 10. Theo [runbook TV3](tv3-runbook.md) để seed dữ liệu và kiểm fingerprint, lịch tự động, báo cáo đúng ngày và ca DB lỗi.
+Theo [runbook chung](runbook-k8s-usecases.md), TV2 kiểm rolling update, self-healing và HPA. TV3 kiểm PostgreSQL/StatefulSet/PVC và CronJob. TV1 giữ metrics-server/local-path từ script 10. Theo [runbook TV3](tv3-runbook.md) để cài bộ ghi, tạo lượt truy cập thật và kiểm lưu trữ, lịch tự động, báo cáo đúng ngày cùng ca DB lỗi.
 
 ## 10. LB và kết thúc
 

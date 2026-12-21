@@ -7,8 +7,8 @@ Cụm kubeadm ba VM Compute Engine, mạng Calico, quản trị Rancher. **Giữ
 | UC01 | Rolling update và rollback | TV2 |
 | UC02 | Restart container, tạo lại Pod | TV2 |
 | UC03 | HPA theo CPU, metrics-server | TV2 |
-| UC04 | PostgreSQL StatefulSet, PVC/PV, local-path | TV3 |
-| UC05 | CronJob tạo Job báo cáo ngày hôm trước | TV3 |
+| UC04 | PostgreSQL StatefulSet và PVC giữ dữ liệu lượt truy cập khi Pod được tạo lại | TV3 |
+| UC05 | CronJob tổng hợp lượt mở trang Bookinfo ngày hôm trước | TV3 |
 
 ## Tài liệu và trạng thái
 
@@ -20,7 +20,7 @@ Cụm kubeadm ba VM Compute Engine, mạng Calico, quản trị Rancher. **Giữ
 
 ## Kiến trúc và source
 
-productpage trong bookinfo dùng Service NodePort 30080, port/targetPort 9080, externalTrafficPolicy Cluster. Cloud LB tùy chọn tiếp tục TCP 30080 đến hai worker. Rancher dùng Traefik/CA/hostname riêng qua tunnel. PostgreSQL/CronJob nằm trong shop-db; không chèn proxy. metrics-server và local-path-provisioner là điều kiện cho UC03/UC04.
+Service `productpage` trong `bookinfo` dùng NodePort 30080, port/targetPort 9080 và `externalTrafficPolicy: Cluster`. Khi cài UC05, Service chuyển lưu lượng qua bộ ghi lượt truy cập rồi đến Pod Bookinfo. Bộ ghi lưu thời điểm của mỗi lượt `GET /productpage` thành công vào PostgreSQL của UC04. CronJob trong `shop-db` chạy lúc 01:00 giờ Việt Nam và đếm lượt của ngày hôm trước. Cloud LB tùy chọn tiếp tục chuyển TCP 30080 đến hai worker. Rancher dùng Traefik và tunnel riêng. Xem [cách cài và demo UC04/UC05](docs/tv3-runbook.md).
 
 Source Bookinfo upstream được ghim release/hash/license trong apps/bookinfo/source-lock.json. ISTIO_VERSION và tên registry.istio.io chỉ ghi nguồn gốc mẫu ứng dụng, không yêu cầu cài service mesh. scripts/prepare-bookinfo.py xác minh hash rồi sinh workload không proxy; xem runbook trước khi apply lên cụm đang có.
 

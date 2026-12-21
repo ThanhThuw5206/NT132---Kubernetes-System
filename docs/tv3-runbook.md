@@ -16,6 +16,8 @@ $Python = '.\.cache\gcloud-592.0.0\google-cloud-sdk\platform\bundledpython\pytho
 
 Máy khác dùng Python >=3.10. Không dùng alias Microsoft Store. Checker offline không thay nghiệm thu cloud.
 
+Chạy `node --test tests/bookinfo-visits.test.mjs` bằng Node.js 22 trở lên để kiểm bộ ghi HTTP cục bộ.
+
 ## Chuyển cụm đã có Istio
 
 Đồng bộ source đã review lên thư mục riêng trên cp-01. Cụm có ba node Ready, không ai đang chạy HPA/rollout. Dùng kubeconfig tại VM; không chép admin.conf xuống laptop:
@@ -43,12 +45,20 @@ done
 kubectl -n bookinfo get pods -o json | python3 scripts/check-bookinfo-pods.py --baseline
 kubectl apply -f usecases/uc04-postgres-statefulset.yaml
 kubectl -n shop-db rollout status statefulset/postgres --timeout=300s
-kubectl -n shop-db exec postgres-0 -- psql -X -v ON_ERROR_STOP=1 -U shop -d shop -c "CREATE TABLE IF NOT EXISTS sales(id serial primary key, item text, amount numeric, created_at timestamptz default now());"
-kubectl -n shop-db exec postgres-0 -- psql -X -v ON_ERROR_STOP=1 -U shop -d shop -c "INSERT INTO sales(item,amount) SELECT 'initial-book',120000 WHERE NOT EXISTS (SELECT 1 FROM sales WHERE item='initial-book');"
-kubectl apply -f usecases/uc05-cronjob.yaml
+python3 scripts/install-bookinfo-visits.py
 ```
 
 Không apply lại replica trong lúc demo. Với DB có sẵn, không apply Secret mẫu để đổi mật khẩu. Không chuyển PostgreSQL sang node khác chỉ để khớp tên thành viên vì local-path gắn với node lưu dữ liệu.
+
+Script cài tạo bảng `bookinfo_page_views`, tài khoản chỉ có quyền chèn lượt truy cập và Secret tương ứng. Pod bộ ghi lấy thư viện PostgreSQL từ npm theo lockfile lúc khởi tạo. Script đợi bộ ghi sẵn sàng và thử ghi DB trong giao dịch rollback trước khi đổi selector của Service `productpage`. CronJob doanh thu cũ được tạm dừng nếu vẫn còn trên cụm. Nếu apply lại manifest Bookinfo baseline, chạy lại script cài để khôi phục đường ghi lượt.
+
+```text
+Trình duyệt → productpage:30080 → bookinfo-visits → productpage-origin → Bookinfo
+                                       ↓
+                            PostgreSQL bookinfo_page_views ← Job lúc 01:00
+```
+
+Một lượt là một phản hồi thành công cho `GET /productpage` qua Service ghi lượt, kể cả khi có query string. Làm mới trang được tính thêm một lượt. Bộ ghi lưu ID sự kiện và thời điểm, không lưu IP hay người dùng. Tải thử UC03 đi qua Service nội bộ riêng. Nếu PostgreSQL tạm gián đoạn, Bookinfo vẫn có thể phục vụ và lượt không ghi được xuất hiện trong log bộ ghi.
 
 ## Kiểm chứng và dọn
 
@@ -56,9 +66,35 @@ Không apply lại replica trong lúc demo. Với DB có sẵn, không apply Sec
 python3 scripts/verify-tv3-usecases.py --output .generated/tv3-uc04-uc05-LUOT_MOI
 ```
 
-Output phải chưa tồn tại; bảng sales có ít nhất một dòng. ST01/ST02 so sánh Pod UID, PVC/PV và fingerprint dữ liệu. CJ01 kiểm báo cáo đúng ngày hôm trước theo giờ Việt Nam; CJ02 dùng CronJob tên riêng mỗi phút, đợi controller tạo Job và kiểm owner UID/scheduled timestamp; CJ03 xác minh lỗi DB làm Job Failed. Job Failed của đối chứng là kỳ vọng.
+Output phải chưa tồn tại. Bộ kiểm gửi HTTP qua NodePort, lấy ID từ header `X-Bookinfo-Visit-Id` rồi xác minh sự kiện trong PostgreSQL. ST01/ST02 kiểm dữ liệu của lượt đó, UID Pod và PVC/PV qua lần thay Pod. CJ01 kiểm phạm vi ngày báo cáo bằng dữ liệu đối chứng ở hai mốc ngày. CJ02 đợi controller tạo Job từ CronJob demo chạy mỗi phút và kiểm owner UID cùng scheduled timestamp. CJ03 xác minh lỗi DB làm Job chuyển sang `Failed`.
 
-Giữ result.json, storage.json và log thật. Bộ chạy xóa đúng dữ liệu/tài nguyên có nhãn lượt riêng, kiểm fingerprint trở lại ban đầu, giữ DB/PVC và CronJob gốc. Không tự ký thay TV1/TV2 hoặc chủ tài khoản.
+Giữ `result.json`, `visit.json`, `storage.json` và log. Bộ chạy xóa các dòng theo ID của phép thử và tài nguyên theo nhãn lượt riêng.
+
+### Demo lượt mở trang ngay trong ngày
+
+Mở `/productpage` vài lần. Lịch chính vẫn báo cáo ngày hôm trước. Để xem dữ liệu hôm nay, tạo một Job thủ công với ngày báo cáo lấy theo giờ Việt Nam:
+
+```bash
+report_day=$(TZ=Asia/Ho_Chi_Minh date +%F)
+kubectl -n shop-db create job --from=cronjob/daily-bookinfo-visits visit-demo --dry-run=client -o yaml |
+  kubectl set env --local -f - REPORT_DATE="$report_day" -o yaml |
+  kubectl create -f -
+kubectl -n shop-db wait --for=condition=complete job/visit-demo --timeout=150s
+kubectl -n shop-db logs job/visit-demo
+kubectl -n shop-db delete job visit-demo
+```
+
+Kết quả gồm hai cột `ngay` và `luot_truy_cap`. Mỗi Job cộng tổng lượt của cả ngày được chọn.
+
+Để tạm đưa web về đường truy cập trực tiếp khi cần khôi phục, đổi selector Service và tạm dừng lịch báo cáo:
+
+```bash
+kubectl -n bookinfo patch service productpage --type=json \
+  -p '[{"op":"replace","path":"/spec/selector","value":{"app":"productpage"}}]'
+kubectl -n shop-db patch cronjob daily-bookinfo-visits --type=merge -p '{"spec":{"suspend":true}}'
+```
+
+Chạy lại script cài để nối bộ ghi và bật lại lịch.
 
 ## Website và kết thúc
 

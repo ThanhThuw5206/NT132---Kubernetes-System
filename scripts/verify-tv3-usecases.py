@@ -3,25 +3,23 @@
 import argparse
 import copy
 import datetime as dt
-import decimal
-import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import time
-
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-
+import urllib.request
+import uuid
 
 def report_row(output):
     for line in output.splitlines():
         fields = [part.strip() for part in line.split('|')]
-        if len(fields) == 3:
+        if len(fields) == 2 and fields[1].isascii() and fields[1].isdigit():
             try:
-                return (dt.date.fromisoformat(fields[0]).isoformat(), int(fields[1]), decimal.Decimal(fields[2]))
-            except (ValueError, decimal.InvalidOperation):
+                return (dt.date.fromisoformat(fields[0]).isoformat(), int(fields[1]))
+            except ValueError:
                 pass
-    raise ValueError('Report has no valid date/count/amount row')
+    raise ValueError('Report has no valid date/visit-count row')
 
 
 def main():
@@ -31,11 +29,9 @@ def main():
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     run = 'tv3-' + dt.datetime.now(dt.timezone.utc).strftime('%m%d%H%M%S')
-    result = {'run': run, 'started_utc': dt.datetime.now(dt.timezone.utc).isoformat(),
-              'executor': 'Codex in TV3 session; personal and independent sign-off pending', 'checks': {}}
+    result = {'run': run, 'started_utc': dt.datetime.now(dt.timezone.utc).isoformat(), 'checks': {}}
     owned = []
-    seeded = False
-    baseline = None
+    test_ids = []
 
     def save(name, data):
         (out / name).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -54,12 +50,12 @@ def main():
         return json.loads(k(*argv, '-o', 'json'))
 
     def pg(sql):
-        return k('-n', 'shop-db', 'exec', 'postgres-0', '--', 'env',
-                 'PGOPTIONS=-c timezone=Asia/Ho_Chi_Minh', 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
-                 '-U', 'shop', '-d', 'shop', '-At', '-F', '|', '-c', sql).strip()
-
-    def fingerprint():
-        return pg("SELECT count(*) || '|' || md5(coalesce(string_agg(row_to_json(s)::text, ',' ORDER BY id),'')) FROM sales s;")
+        return k(
+            '-n', 'shop-db', 'exec', 'postgres-0', '--', 'sh', '-ec',
+            'export PGOPTIONS="-c timezone=Asia/Ho_Chi_Minh"; '
+            'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F "|" -c "$1"',
+            'psql', sql,
+        ).strip()
 
     def create(resource):
         resource = copy.deepcopy(resource)
@@ -93,9 +89,27 @@ def main():
                        for a in n['status']['addresses']) for n in nodes['items']), 'Wrong cluster'
         k('-n', 'shop-db', 'rollout', 'status', 'statefulset/postgres', '--timeout=180s')
         k('-n', 'shop-db', 'wait', '--for=condition=Ready', 'pod/postgres-0', '--timeout=180s')
-        pg('CREATE TABLE IF NOT EXISTS sales(id serial primary key, item text, amount numeric, created_at timestamptz default now());')
-        baseline = fingerprint()
-        assert int(baseline.split('|', 1)[0]) > 0, 'Seed at least one sales row before the storage test'
+        worker_ip = next(
+            address['address'] for node in nodes['items']
+            if node['metadata']['name'].split('.')[0] == 'wk-01'
+            for address in node['status']['addresses'] if address['type'] == 'InternalIP'
+        )
+        url = f'http://{worker_ip}:30080/productpage'
+        with urllib.request.urlopen(url, timeout=20) as response:
+            assert response.status == 200 and response.read(), 'Bookinfo did not return a page'
+            raw_id = response.headers.get('X-Bookinfo-Visit-Id')
+        assert raw_id and re.fullmatch(r'[0-9a-f-]{36}', raw_id), 'Run install-bookinfo-visits.py before checking UC04/UC05'
+        visit_id = str(uuid.UUID(raw_id))
+        test_ids.append(visit_id)
+        visit_sql = f"SELECT visited_at FROM public.bookinfo_page_views WHERE id = '{visit_id}'"
+        for _ in range(20):
+            stored_visit = pg(visit_sql)
+            if stored_visit:
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError('Bookinfo served the page but its visit was not saved')
+        save('visit.json', {'url': url, 'id': visit_id, 'visited_at': stored_visit})
         before_pod = obj('-n', 'shop-db', 'get', 'pod', 'postgres-0')
         before_pvc = obj('-n', 'shop-db', 'get', 'pvc', 'data-postgres-0')
         assert before_pvc['status']['phase'] == 'Bound'
@@ -111,25 +125,33 @@ def main():
         after_pod = obj('-n', 'shop-db', 'get', 'pod', 'postgres-0')
         after_pvc = obj('-n', 'shop-db', 'get', 'pvc', 'data-postgres-0')
         assert before_pod['metadata']['uid'] != after_pod['metadata']['uid'], 'Pod was not replaced'
-        assert fingerprint() == baseline, 'Existing data changed during replacement'
+        assert pg(visit_sql) == stored_visit, 'The visit changed or disappeared during Pod replacement'
         assert before_pvc['metadata']['uid'] == after_pvc['metadata']['uid'] and before_pvc['spec']['volumeName'] == after_pvc['spec']['volumeName'] and after_pvc['status']['phase'] == 'Bound'
         save('storage.json', {'before_pod_uid': before_pod['metadata']['uid'], 'after_pod_uid': after_pod['metadata']['uid'],
                             'pvc_uid': after_pvc['metadata']['uid'], 'volume': after_pvc['spec']['volumeName'],
-                            'node': after_pod['spec']['nodeName'], 'data_fingerprint': baseline})
+                            'node': after_pod['spec']['nodeName'], 'visit_id': visit_id, 'visited_at': stored_visit})
         result['checks']['ST01_data_preserved'] = True
         result['checks']['ST02_same_pvc_and_volume'] = True
         print('ST01/ST02 PASS', flush=True)
 
-        k('apply', '-f', str(ROOT / 'usecases/uc05-cronjob.yaml'))
-        cron = obj('-n', 'shop-db', 'get', 'cronjob', 'daily-sales-report')
+        cron = obj('-n', 'shop-db', 'get', 'cronjob', 'daily-bookinfo-visits')
         assert cron['spec']['schedule'] == '0 1 * * *' and cron['spec']['timeZone'] == 'Asia/Ho_Chi_Minh'
-        original_report = report_row(pg("SELECT current_date-1, count(*), coalesce(sum(amount),0) FROM sales WHERE created_at >= (current_date-1)::timestamptz AND created_at < current_date::timestamptz;"))
-        # Three yesterday records, plus today and two-days-ago controls. Remove only this run's rows.
-        pg("INSERT INTO sales(item,amount,created_at) VALUES " + ','.join(
-            "('%s-%s',%s,(current_date%s)::timestamptz + interval '12 hours')" % (run, suffix, amount, offset)
-            for suffix, amount, offset in [('book',120000,'-1'),('pen',15000,'-1'),('bag',300000,'-1'),('today',700000,''),('older',900000,'-2')]) + ';')
-        seeded = True
-        expected = (original_report[0], original_report[1] + 3, original_report[2] + decimal.Decimal(435000))
+        original_date, original_count = report_row(pg(
+            "SELECT current_date - 1, count(*) FROM public.bookinfo_page_views "
+            "WHERE visited_at >= (current_date - 1)::timestamptz AND visited_at < current_date::timestamptz"
+        ))
+        # Count the first and last seconds of the report date. Exclude today and the day before the report.
+        fixtures = [
+            (str(uuid.uuid4()), f"DATE '{original_date}'"),
+            (str(uuid.uuid4()), f"DATE '{original_date}' + interval '23 hours 59 minutes 59 seconds'"),
+            (str(uuid.uuid4()), f"DATE '{original_date}' + 1"),
+            (str(uuid.uuid4()), f"DATE '{original_date}' - 1"),
+        ]
+        test_ids.extend(record_id for record_id, _ in fixtures)
+        pg("INSERT INTO public.bookinfo_page_views VALUES " + ", ".join(
+            f"('{record_id}', ({timestamp})::timestamptz)" for record_id, timestamp in fixtures
+        ))
+        expected = (original_date, original_count + 2)
         manual = {'apiVersion': 'batch/v1', 'kind': 'Job', 'metadata': {'name': run + '-manual'}, 'spec': copy.deepcopy(cron['spec']['jobTemplate']['spec'])}
         manual['spec']['backoffLimit'] = 0
         made = create(manual)
@@ -180,10 +202,11 @@ def main():
                 k('-n', 'shop-db', 'delete', kind, name, '--cascade=foreground', '--wait=true', '--timeout=90s')
             except Exception as exc:
                 cleanup_errors.append(str(exc))
-        if seeded:
+        if test_ids:
             try:
-                pg("DELETE FROM sales WHERE item LIKE '%s-%%';" % run)
-                assert fingerprint() == baseline, 'Test data cleanup changed existing data'
+                members = ", ".join(f"'{record_id}'" for record_id in test_ids)
+                pg(f"DELETE FROM public.bookinfo_page_views WHERE id IN ({members});")
+                assert pg(f"SELECT count(*) FROM public.bookinfo_page_views WHERE id IN ({members})") == '0'
             except Exception as exc:
                 cleanup_errors.append(str(exc))
         result['cleanup_errors'] = cleanup_errors

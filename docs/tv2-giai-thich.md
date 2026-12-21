@@ -57,7 +57,7 @@ spec:
     - type: Resource
       resource: { name: cpu, target: { type: Utilization, averageUtilization: 50 } }
 ```
-Cộng `uc03-load-generator.yaml` — vài Pod busybox lặp `wget http://productpage:9080/productpage` để đẩy CPU.
+Manifest `uc03-load-generator.yaml` cho các Pod BusyBox gọi `http://productpage-load-target:9080/productpage`. Service nội bộ đưa tải vào Pod để tăng CPU và giữ lưu lượng thử ngoài báo cáo UC05.
 
 **UC02 không cần manifest mới:** `productpage` đã có sẵn `livenessProbe /health` (từ Bookinfo), chỉ cần thao tác `kill 1` và `delete pod` để minh họa.
 

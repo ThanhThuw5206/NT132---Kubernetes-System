@@ -1,10 +1,22 @@
 # UC03 — Bộ tạo tải để kích HPA scale-up.
-# Mỗi Pod liên tục gọi http://productpage:9080/productpage (qua tên Service),
+# Mỗi Pod gọi trực tiếp Deployment qua Service nội bộ dành cho bài tạo tải,
 # làm CPU của productpage tăng -> HPA quan sát thấy và tăng số Pod.
 #
 # Bật tải:   kubectl -n bookinfo apply -f uc03-load-generator.yaml
 # Tăng tải:  kubectl -n bookinfo scale deploy/load-generator --replicas=6
 # Tắt tải:   kubectl -n bookinfo delete -f uc03-load-generator.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: productpage-load-target
+  namespace: bookinfo
+spec:
+  selector:
+    app: productpage
+  ports:
+    - port: 9080
+      targetPort: 9080
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,7 +40,7 @@ spec:
           command:
             - /bin/sh
             - -c
-            - "while true; do wget -q -O /dev/null http://productpage:9080/productpage; done"
+            - "while true; do wget -q -O /dev/null http://productpage-load-target:9080/productpage; done"
           resources:
             requests:
               cpu: 10m

@@ -1,5 +1,7 @@
 # Trạng thái TV3 — Calico, UC04 và UC05
 
+Trang này ghi kết quả lịch sử của bản báo cáo doanh thu mô phỏng. Quy trình nghiệm thu phiên bản đếm lượt mở Bookinfo nằm trong [runbook TV3](../tv3-runbook.md).
+
 Cập nhật 04/12/2026 (Asia/Saigon). Nguồn kiểm chứng: main 77de448 và bộ thay đổi Calico-only; đối chiếu hash source runtime ở phần bằng chứng bên dưới. Slide được bỏ qua theo yêu cầu.
 
 ## Kiến trúc đã kiểm chứng

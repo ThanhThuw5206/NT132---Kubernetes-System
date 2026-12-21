@@ -23,7 +23,6 @@ cleanup() {
   trap - EXIT
   k -n bookinfo delete -f usecases/uc03-load-generator.yaml --ignore-not-found || true
   k -n bookinfo delete -f usecases/uc03-hpa.yaml --ignore-not-found || true
-  if [[ -n "${JOB:-}" ]]; then k -n shop-db delete job "$JOB" --ignore-not-found || true; fi
   k -n bookinfo set image deploy/productpage-v1 "productpage=$ORIGINAL_IMAGE" || true
   k -n bookinfo scale deploy/productpage-v1 --replicas="$ORIGINAL_REPLICAS" || true
   k -n bookinfo patch deploy productpage-v1 --type=merge \
@@ -51,7 +50,7 @@ k -n bookinfo scale deploy/productpage-v1 --replicas="$ORIGINAL_REPLICAS"
 k -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
 k -n bookinfo get deploy productpage-v1 -o wide
 
-section 'SH01 liveness restart'
+section 'SH01 container restart after SIGTERM'
 POD="$(k -n bookinfo get pods -l app=productpage -o json | python3 -c 'import json,sys; pods=[p for p in json.load(sys.stdin)["items"] if not p["metadata"].get("deletionTimestamp") and p["status"].get("phase")=="Running" and any(c.get("type")=="Ready" and c.get("status")=="True" for c in p["status"].get("conditions",[]))]; assert pods, "No non-terminating Ready productpage Pod"; print(pods[0]["metadata"]["name"])')"
 RESTARTS_BEFORE="$(k -n bookinfo get pod "$POD" -o jsonpath='{.status.containerStatuses[?(@.name=="productpage")].restartCount}')"
 k -n bookinfo get pod "$POD" -o jsonpath='{.metadata.uid}{" restarts="}{.status.containerStatuses[?(@.name=="productpage")].restartCount}{"\n"}'
@@ -92,26 +91,6 @@ done
 k -n bookinfo delete -f usecases/uc03-hpa.yaml --ignore-not-found
 k -n bookinfo get deploy productpage-v1
 
-section 'ST01 and ST02 persistent data and PVC'
-k -n shop-db rollout status statefulset/postgres --timeout=300s
-BEFORE="$(k -n shop-db exec postgres-0 -- psql -U shop -d shop -tAc 'SELECT count(*) FROM sales')"
-PVC_BEFORE="$(k -n shop-db get pvc data-postgres-0 -o jsonpath='{.spec.volumeName}')"
-echo "count before=$BEFORE volume=$PVC_BEFORE"
-k -n shop-db delete pod postgres-0 --wait=true
-k -n shop-db rollout status statefulset/postgres --timeout=300s
-k -n shop-db wait --for=condition=Ready pod/postgres-0 --timeout=300s
-AFTER="$(k -n shop-db exec postgres-0 -- psql -U shop -d shop -tAc 'SELECT count(*) FROM sales')"
-PVC_AFTER="$(k -n shop-db get pvc data-postgres-0 -o jsonpath='{.spec.volumeName}')"
-echo "count after=$AFTER volume=$PVC_AFTER"
-[[ "$BEFORE" == "$AFTER" && "$PVC_BEFORE" == "$PVC_AFTER" ]] || die 'ST01/ST02 failed'
-k -n shop-db get pvc,pod -o wide
-
-section 'CJ01 and CJ02 scheduled job'
-k -n shop-db get cronjob daily-sales-report -o wide
-k -n shop-db get cronjob daily-sales-report -o jsonpath='{.spec.schedule}{" "}{.spec.timeZone}{"\n"}'
-JOB="tv1-crosscheck-$(date +%s)"
-k -n shop-db create job --from=cronjob/daily-sales-report "$JOB"
-k -n shop-db wait --for=condition=complete "job/$JOB" --timeout=180s
-k -n shop-db logs "job/$JOB"
-k -n shop-db delete job "$JOB"
+section 'UC04 storage and UC05 Bookinfo visit report'
+python3 scripts/verify-tv3-usecases.py --output ".generated/tv1-crosscheck-$(date +%s)"
 section 'Complete'

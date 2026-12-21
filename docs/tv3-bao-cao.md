@@ -2,11 +2,11 @@
 
 ## 1. Mục tiêu và phạm vi
 
-Đồ án kiểm chứng năm chức năng lõi Kubernetes trên ba VM Compute Engine tự dựng bằng kubeadm. Calico cung cấp mạng Pod, CoreDNS cung cấp DNS Service, Rancher hỗ trợ quản trị. Bản triển khai hiện tại chọn Calico và loại bỏ Istio; website Bookinfo đi trực tiếp qua Service NodePort của productpage, không qua service mesh.
+Đồ án kiểm chứng năm chức năng lõi Kubernetes trên ba VM Compute Engine tự dựng bằng kubeadm. Calico cung cấp mạng Pod, CoreDNS cung cấp DNS Service và Rancher hỗ trợ quản trị. Website Bookinfo dùng Service NodePort của productpage.
 
-TV3 phụ trách UC04 (PostgreSQL chạy bằng StatefulSet và sử dụng PVC/PV) và UC05 (CronJob tạo Job tổng hợp doanh thu). Các tình huống dùng namespace shop-db, không chèn proxy. TV1 cung cấp StorageClass local-path và metrics-server; TV2 dùng Bookinfo cho rolling update, tự phục hồi và HPA.
+TV3 phụ trách UC04 (PostgreSQL chạy bằng StatefulSet và sử dụng PVC/PV) và UC05 (CronJob tạo Job đếm lượt truy cập). Cơ sở dữ liệu và CronJob nằm trong `shop-db`. Bộ ghi lượt truy cập nằm trong `bookinfo`, giữa NodePort và ứng dụng. TV1 cung cấp StorageClass local-path và metrics-server. TV2 dùng Bookinfo cho rolling update, tự phục hồi và HPA.
 
-Bảng sales là dữ liệu mô phỏng do nhóm tạo để kiểm chứng lưu trữ và tác vụ theo lịch. Bookinfo hiện không phát sinh đơn hàng hoặc ghi vào bảng này; không trình bày đây là hệ thống doanh thu thương mại đã tích hợp hoàn chỉnh.
+Mỗi phản hồi thành công cho `GET /productpage` qua bộ ghi tạo một sự kiện trong bảng `bookinfo_page_views`. Chỉ số này đo số lần tải trang. Người dùng làm mới trang sẽ tạo một lượt khác. Bộ ghi lưu ID sự kiện và thời điểm. Lỗi ghi DB được ghi vào log để luồng đọc Bookinfo vẫn có thể phục vụ.
 
 ## 2. UC04 — Giữ dữ liệu qua lần thay Pod
 
@@ -27,13 +27,13 @@ Các thành phần chính:
 | PVC | data-postgres-0, yêu cầu 1 GiB, ReadWriteOnce |
 | StorageClass | local-path, WaitForFirstConsumer |
 
-Kiểm chứng ST01 so sánh dữ liệu trước và sau khi xóa Pod, đồng thời kiểm tra Pod UID đã đổi. ST02 kiểm tra PVC UID và tên PV không đổi, PVC vẫn Bound. Bộ kiểm tra mới so sánh số dòng cùng fingerprint của toàn bộ dữ liệu thay vì chỉ thấy tên Pod giống nhau hoặc chỉ đếm một vài dòng.
+Kiểm chứng ST01 gửi request đến Bookinfo, ghi nhận ID sự kiện và so sánh lượt đó trước và sau khi xóa Pod PostgreSQL. UID của Pod thay đổi. ST02 kiểm tra PVC UID và tên PV giữ nguyên, PVC vẫn Bound.
 
 Giới hạn: local-path phụ thuộc đĩa và node chứa dữ liệu. Thử nghiệm này chứng minh khả năng phục hồi sau khi thay Pod trên hạ tầng lưu trữ còn nguyên, **không chứng minh HA, phục hồi khi mất VM/đĩa, hay thay thế backup**. Không xóa namespace, PVC hoặc PV để mô phỏng xóa Pod.
 
-## 3. UC05 — Báo cáo doanh thu theo lịch
+## 3. UC05 — Báo cáo lượt truy cập theo lịch
 
-Job quản lý một lần chạy đến khi hoàn thành. CronJob quản lý lịch tạo những Job đó. CronJob daily-sales-report chạy lúc 01:00 theo Asia/Ho_Chi_Minh, đọc bảng sales và tổng hợp **ngày hôm trước theo giờ Việt Nam**. Job chạy trong shop-db và gọi PostgreSQL bằng tên Service postgres.
+Job quản lý một lần chạy đến khi hoàn thành. CronJob `daily-bookinfo-visits` tạo Job lúc 01:00 theo `Asia/Ho_Chi_Minh` để đếm các sự kiện của **ngày hôm trước theo giờ Việt Nam**. Job chạy trong `shop-db`, gọi PostgreSQL bằng tên Service `postgres` và ghi ngày cùng số lượt vào log. Cụm có thể chạy bù trong một giờ sau lịch.
 
 SQL dùng khoảng thời gian nửa kín: từ 00:00 ngày báo cáo, có bao gồm mốc đầu, đến trước 00:00 ngày tiếp theo. Cách này tránh lấy lẫn dữ liệu ngày khác và tránh đếm trùng mốc cuối. PGOPTIONS đặt múi giờ phiên PostgreSQL thành Asia/Ho_Chi_Minh; timeZone của CronJob chỉ điều khiển lịch tạo Job, không tự thay đổi múi giờ truy vấn SQL.
 
@@ -43,12 +43,12 @@ Các ca kiểm chứng:
 
 | Ca | Cách chứng minh |
 |---|---|
-| CJ01 | Tạo Job thủ công từ mẫu CronJob; kiểm tra ngày, số đơn và tổng tiền đúng với dữ liệu đối chứng |
+| CJ01 | Tạo Job thủ công từ mẫu CronJob và so sánh ngày, số lượt với dữ liệu đối chứng |
 | CJ02 | Tạo CronJob demo tên riêng, lịch mỗi phút; đợi controller tự tạo Job, kiểm tra owner UID, lastScheduleTime và scheduled timestamp |
 | CJ03 bổ sung | Dùng Job đối chứng riêng gọi database không tồn tại; Job phải Failed và không in thông báo hoàn tất |
-| Lọc ngày | Thêm dữ liệu thử ngày hôm trước, hôm nay và hai ngày trước; báo cáo chỉ cộng đúng ngày hôm trước |
+| Lọc ngày | Tạo dữ liệu đối chứng ở đầu và cuối ngày hôm trước, đúng 00:00 hôm nay và hai ngày trước. Kết quả chỉ cộng hai lượt hợp lệ. |
 
-Dữ liệu thử có tiền tố riêng cho mỗi lượt. Sau kiểm tra, bộ chạy xóa đúng dữ liệu và tài nguyên do lượt đó tạo, rồi so sánh lại fingerprint dữ liệu ban đầu. CronJob gốc, StatefulSet, PVC và dữ liệu có sẵn được giữ lại. Kết quả chạy tay chỉ chứng minh chương trình của Job; chỉ CJ02 mới bổ sung bằng chứng controller thực sự tạo Job theo lịch.
+Dữ liệu thử có ID riêng. Sau kiểm tra, bộ chạy xóa đúng dữ liệu và tài nguyên do lượt đó tạo. CJ01 kiểm chương trình báo cáo. CJ02 kiểm controller thực sự tạo Job theo lịch.
 
 ## 4. Vì sao giữ Calico và bỏ Istio
 

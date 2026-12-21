@@ -28,7 +28,7 @@ flowchart LR
     UC2[UC02 Self-healing<br/>kubelet + ReplicaSet]
     UC3[UC03 Autoscaling<br/>HPA + metrics-server]
     UC4[UC04 Persistent storage<br/>StatefulSet + PVC]
-    UC5[UC05 Scheduled batch<br/>CronJob -> Job]
+    UC5[UC05 Báo cáo lượt mở Bookinfo<br/>CronJob -> Job]
   end
   Dev --> UC1
   Dev --> UC3
@@ -61,6 +61,7 @@ flowchart TB
   subgraph WK2[VM3 wk-02 · Worker]
     PG[postgres-0 StatefulSet UC04]
     JOB[report Pod · Job UC05]
+    VISITS[bookinfo-visits Pod]
     PV[(PV local-path<br/>PVC data-postgres-0 UC04)]
   end
 
@@ -69,5 +70,10 @@ flowchart TB
   KCM -. giữ replicas / rollout .-> PP1
   KCM -. tạo Job theo lịch .-> JOB
   PG --> PV
-  JOB -. SELECT doanh thu .-> PG
+  Reader([Người đọc]) --> WEB[Service productpage NodePort 30080]
+  WEB --> VISITS
+  VISITS --> ORIGIN[Service productpage-origin 9080]
+  ORIGIN --> PP1
+  VISITS -->|Ghi sự kiện tải trang| PG
+  JOB -->|Đếm lượt truy cập hôm trước| PG
 ```

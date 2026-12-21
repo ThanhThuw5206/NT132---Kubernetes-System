@@ -2,7 +2,7 @@
 
 > Cập nhật **04/12/2026** (phần TV3). Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
 >
-> **✅ Về kỹ thuật: cả 5 UC đã chạy ĐẠT trên cụm thật.** Việc còn lại chủ yếu là **ký chéo + báo cáo/slide + dọn điều kiện nền cho cụm tái dựng được.**
+> Các log ngày 03–04/12 ghi nhận kết quả của bản dùng dữ liệu doanh thu mô phỏng. Bản UC04/UC05 dùng lượt truy cập Bookinfo cần chạy lại nghiệm thu trên cụm.
 
 ## Tình trạng 5 UC
 
@@ -11,8 +11,8 @@
 | UC01 | Rolling update + rollback | TV2 | ✅ Đạt | [evidence/TV2-UC01-rolling-update.md](evidence/TV2-UC01-rolling-update.md) |
 | UC02 | Self-healing | TV2 | ✅ Đạt | [evidence/TV2-UC02-self-healing.md](evidence/TV2-UC02-self-healing.md) |
 | UC03 | HPA autoscaling | TV2 | ✅ Đạt | [evidence/TV2-UC03-hpa.md](evidence/TV2-UC03-hpa.md) |
-| UC04 | StatefulSet + PVC | TV3 | ✅ Đạt* | [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) |
-| UC05 | CronJob | TV3 | ✅ Đạt* | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
+| UC04 | StatefulSet + PVC giữ lượt truy cập | TV3 | Cần kiểm lại với dữ liệu lượt truy cập | [Bằng chứng bản trước](evidence/TV3-UC04-postgres.md) |
+| UC05 | CronJob báo cáo lượt mở Bookinfo | TV3 | Cần kiểm lại trên cụm | [Bằng chứng bản trước](evidence/TV3-UC05-cronjob.md) |
 
 \* UC04/UC05 chạy hộ trên cụm ngày 03/12; **TV3 đã chạy lại bằng Codex ngày 04/12; chờ xác nhận cá nhân và ký chéo** (xem dưới).
 
@@ -44,6 +44,7 @@
 - [x] Soạn [báo cáo và nội dung ôn bảo vệ](tv3-bao-cao.md), cập nhật [runbook](tv3-runbook.md)/[bàn giao](tv3-handover.md). Người thuyết trình tự ôn nội dung.
 - [x] Hồi quy các UC sau khi bỏ mesh; kết quả tại [TV3-status](evidence/TV3-status.md).
 - [ ] Cá nhân TV3 xác nhận lần chạy; TV1/TV2 ký chéo độc lập trên kiến trúc mới. Log Codex không thay chữ ký.
+- [ ] Chạy lại UC04/UC05 theo [runbook ghi lượt truy cập](tv3-runbook.md), lưu log mới và ký nhận độc lập.
 - Slide UC04/UC05: bỏ qua theo yêu cầu, không đánh dấu đã làm.
 
 ---

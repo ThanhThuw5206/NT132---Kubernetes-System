@@ -10,7 +10,7 @@ TV2 chọn **Bookinfo** từ samples Istio `1.30.7`, đồng bộ [versions.env]
 | **UC02** self-healing | `productpage` | đã có `livenessProbe /health` sẵn → minh họa kubelet restart & ReplicaSet |
 | **UC03** autoscaling (HPA) | `productpage` | đã có `resources.requests.cpu=100m` → HPA tính được %CPU |
 
-> UC04 (PostgreSQL StatefulSet) và UC05 (CronJob) **không** dùng Bookinfo — xem [../../usecases/](../../usecases/).
+> Khi cài UC05, các lần mở thành công `/productpage` qua Service `productpage` được ghi vào PostgreSQL của UC04. CronJob đếm số lượt của ngày hôm trước. Xem [runbook TV3](../../docs/tv3-runbook.md).
 > Phần cấu hình mesh/mTLS/AuthorizationPolicy/NetworkPolicy của Bookinfo (file `application.bookinfo.json`, renderer `render-application.py`) thuộc **hướng cũ**, giữ lại làm tham chiếu, không dùng cho 5 UC hiện tại.
 
 ## Source và chuẩn bị workload

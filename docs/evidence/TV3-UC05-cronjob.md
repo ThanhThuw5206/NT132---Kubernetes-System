@@ -1,5 +1,7 @@
 # Bằng chứng UC05 — Job và CronJob được kích hoạt theo lịch
 
+> Bằng chứng lịch sử của bản báo cáo doanh thu mô phỏng. Xem [runbook TV3](../tv3-runbook.md) để kiểm lại UC05 với lượt truy cập Bookinfo.
+
 | Trường | Giá trị |
 |---|---|
 | Phiên | TV3, Codex thực thi theo yêu cầu; xác nhận cá nhân/chữ ký độc lập còn chờ |

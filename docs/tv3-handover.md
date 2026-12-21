@@ -2,14 +2,15 @@
 
 ## Kiến trúc
 
-Calico cung cấp mạng Pod. productpage nhận HTTP trực tiếp qua NodePort 30080 → Service/Pod 9080. Rancher dùng Traefik riêng; metrics-server cho HPA, local-path cho PVC. Không cài Istio/Kiali hoặc addon Prometheus mesh.
+Calico cung cấp mạng Pod. Khi cài UC05, HTTP vào NodePort 30080 đi qua `bookinfo-visits` rồi tới Service nội bộ `productpage-origin:9080`. Bộ ghi lưu lượt tải thành công của `/productpage` vào PostgreSQL. Rancher dùng Traefik riêng. metrics-server cấp số liệu cho HPA và local-path cấp volume cho PVC.
 
 ## Source và hướng dẫn
 
 - scripts/11-migrate-calico-only.sh: chuyển cụm cũ, lưu snapshot và kiểm website trước khi gỡ.
 - scripts/prepare-bookinfo.py: sinh workload không proxy và productpage NodePort.
+- scripts/install-bookinfo-visits.py: tạo bảng và tài khoản ghi, cài bộ ghi HTTP, đổi đích của NodePort và cài CronJob.
 - scripts/verify-tv3-usecases.py: ST01/ST02/CJ01/CJ02 và đối chứng lỗi DB.
-- usecases/uc04-postgres-statefulset.yaml, usecases/uc05-cronjob.yaml: DB/PVC và báo cáo ngày hôm trước.
+- usecases/uc04-postgres-statefulset.yaml, usecases/bookinfo-visits/, usecases/uc05-cronjob.yaml: DB/PVC, bộ ghi và báo cáo lượt truy cập ngày hôm trước.
 - [Runbook](tv3-runbook.md), [báo cáo và ôn bảo vệ](tv3-bao-cao.md), [kết quả thật](evidence/TV3-status.md).
 
 ## TV1/TV2 nhận việc

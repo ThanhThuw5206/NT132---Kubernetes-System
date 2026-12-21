@@ -15,7 +15,7 @@ rectangle "Kubernetes System (kubeadm v1.35 · Calico · Rancher · 3 VM Google 
   usecase "UC02\nTự phục hồi khi lỗi\n(self-healing)" as UC2
   usecase "UC03\nTự co giãn theo tải\n(HPA autoscaling)" as UC3
   usecase "UC04\nGiữ dữ liệu khi tạo lại Pod\n(StatefulSet + PVC)" as UC4
-  usecase "UC05\nChạy báo cáo theo lịch\n(CronJob)" as UC5
+  usecase "UC05\nBáo cáo lượt mở Bookinfo theo lịch\n(CronJob)" as UC5
 
   note bottom of UC2
     Kubernetes (kubelet, các controller)
@@ -35,7 +35,7 @@ UC5 ..> UC4 : <<include>>
 legend right
   5 UC = 5 cơ chế tự động của Kubernetes.
   UC05 «include» UC04: báo cáo đọc dữ liệu PostgreSQL.
-  App nền: Bookinfo (UC01-03) + PostgreSQL/CronJob (UC04-05).
+  Bookinfo tạo lượt truy cập. UC04 lưu lượt trong PostgreSQL, UC05 tổng hợp theo ngày.
 endlegend
 
 @enduml

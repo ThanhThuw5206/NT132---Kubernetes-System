@@ -5,7 +5,7 @@
 | Thành phần | Giá trị |
 |---|---|
 | Service | productpage, namespace bookinfo |
-| Selector | app=productpage |
+| Selector | app=productpage ở baseline, app=bookinfo-visits sau khi cài UC05 |
 | Service port / targetPort | 9080 / 9080 |
 | NodePort / externalTrafficPolicy | 30080 / Cluster |
 | ClusterIP / UID giữ nguyên | 10.99.71.168 / b3f0c3f5-2e09-4341-bc92-962f2b7f63d3 |
@@ -14,7 +14,7 @@
 | Backend / instance group | nt132-web-backend / nt132-workers |
 | Trang kiểm tra | /productpage |
 
-Luồng: trình duyệt → cloud LB TCP 30080 → NodePort productpage trên worker → Pod productpage:9080. Không còn istio-ingressgateway hoặc VirtualService. Không đổi frontend/firewall trong đợt chuyển này. TV1 tiếp tục sở hữu Terraform, LB và giới hạn nguồn truy cập.
+Trình duyệt đi qua cloud LB TCP 30080 đến NodePort productpage trên worker. Khi cài UC05, NodePort chuyển tiếp đến bộ ghi lượt, rồi qua Service nội bộ productpage-origin đến Pod Bookinfo. TV1 tiếp tục quản lý Terraform, LB và giới hạn nguồn truy cập.
 
 ## Kiểm chứng ngày 04/12/2026
 
