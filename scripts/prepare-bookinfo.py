@@ -23,6 +23,33 @@ RESOURCES = {
     "reviews": {"requests": {"cpu": "200m", "memory": "384Mi"}, "limits": {"cpu": "1000m", "memory": "768Mi"}},
     "productpage": {"requests": {"cpu": "100m", "memory": "128Mi"}, "limits": {"cpu": "500m", "memory": "512Mi"}},
 }
+ACCESS_LOG_IMAGE = 'registry.istio.io/release/examples-bookinfo-productpage-v1:1.20.3'
+
+
+def access_log_resources(namespace):
+    code = (SOURCE / 'access_log.py').read_text(encoding='utf-8')
+    config = {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {
+        'name': 'uc05-access-log', 'namespace': namespace}, 'data': {'access_log.py': code}}
+    sidecar = {
+        'name': 'access-logger', 'image': ACCESS_LOG_IMAGE, 'restartPolicy': 'Always',
+        'command': ['python3', '-u', '/opt/uc05/access_log.py', 'proxy'],
+        'env': [{'name': 'POD_NAME', 'valueFrom': {'fieldRef': {'fieldPath': 'metadata.name'}}},
+                {'name': 'LOG_STORE_URL', 'value': 'http://access-log-store.' + namespace + '.svc.cluster.local:8080'},
+                {'name': 'PYTHONDONTWRITEBYTECODE', 'value': '1'}],
+        'ports': [{'name': 'access-http', 'containerPort': 9081}],
+        'resources': {'requests': {'cpu': '25m', 'memory': '64Mi'},
+                      'limits': {'cpu': '250m', 'memory': '128Mi'}},
+        'startupProbe': {'httpGet': {'path': '/health', 'port': 9081}, 'periodSeconds': 2, 'failureThreshold': 30},
+        'readinessProbe': {'httpGet': {'path': '/health', 'port': 9081}, 'periodSeconds': 5},
+        'volumeMounts': [{'name': 'uc05-code', 'mountPath': '/opt/uc05', 'readOnly': True},
+                         {'name': 'uc05-spool', 'mountPath': '/spool'}]}
+    patch = {'spec': {'template': {
+        'metadata': {'annotations': {'nt132.lab/access-log-sha256': sha256(code.encode('utf-8'))}},
+        'spec': {'terminationGracePeriodSeconds': 60, 'securityContext': {'fsGroup': 1000},
+                 'initContainers': [sidecar], 'volumes': [
+            {'name': 'uc05-code', 'configMap': {'name': 'uc05-access-log'}},
+            {'name': 'uc05-spool', 'emptyDir': {'sizeLimit': '64Mi'}}]}}}}
+    return config, patch
 
 
 def sha256(data):
@@ -110,17 +137,21 @@ def validate_manifest(manifest):
             raise ValueError("Unexpected Bookinfo workload identity, image or port: " + name)
 
 
-def resources(namespace, manifest):
+def resources(namespace, manifest, with_access_log=False):
     """Keep upstream identities/volumes and overlay only the documented lab settings."""
     validate_namespace(namespace)
+    if with_access_log and namespace != 'bookinfo':
+        raise ValueError('The UC05 receiver/CronJob manifest uses the bookinfo namespace.')
     validate_manifest(manifest)
     workload = copy.deepcopy(manifest)
+    access_config, access_patch = access_log_resources(namespace) if with_access_log else (None, None)
     for item in workload["items"]:
         item["metadata"]["namespace"] = namespace
         if item["kind"] == "Service":
             item["spec"]["type"] = "NodePort" if item["metadata"]["name"] == "productpage" else "ClusterIP"
             item["spec"]["ports"][0]["targetPort"] = 9080
             if item["metadata"]["name"] == "productpage":
+                item["spec"]["ports"][0]["targetPort"] = 9081 if with_access_log else 9080
                 item["spec"]["ports"][0]["nodePort"] = 30080
                 item["spec"]["externalTrafficPolicy"] = "Cluster"
         if item["kind"] != "Deployment":
@@ -136,14 +167,21 @@ def resources(namespace, manifest):
                 "readinessProbe": {"periodSeconds": 5, "failureThreshold": 3},
                 "livenessProbe": {"periodSeconds": 10, "failureThreshold": 3}}.items():
             container[key] = {"httpGet": {"path": "/health", "port": 9080}, "timeoutSeconds": 2, **settings}
+        if with_access_log and name == 'productpage-v1':
+            overlay = copy.deepcopy(access_patch['spec']['template'])
+            template['metadata'].setdefault('annotations', {}).update(overlay['metadata']['annotations'])
+            template['spec'].update(overlay['spec'])
     namespace_resource = {"apiVersion": "v1", "kind": "Namespace", "metadata": {
         "name": namespace, "labels": {"istio-injection": "disabled", "app.kubernetes.io/managed-by": "nt132-bookinfo"}}}
-    return {"namespace-baseline.json": namespace_resource, "workloads.json": workload}
+    values = {"namespace-baseline.json": namespace_resource, "workloads.json": workload}
+    if with_access_log:
+        values.update({'access-log-configmap.json': access_config, 'access-log-patch.json': access_patch})
+    return values
 
 
-def prepare(namespace="bookinfo", output=None, source=SOURCE, versions=ROOT / "config/versions.env"):
+def prepare(namespace="bookinfo", output=None, source=SOURCE, versions=ROOT / "config/versions.env", with_access_log=False):
     manifest, lock = load_source(source, versions)
-    values = resources(namespace, manifest)  # Validate everything before creating an output directory.
+    values = resources(namespace, manifest, with_access_log)  # Validate before creating an output directory.
     if output:
         out = pathlib.Path(output)
         out.mkdir(parents=True, exist_ok=False)
@@ -157,6 +195,7 @@ def prepare(namespace="bookinfo", output=None, source=SOURCE, versions=ROOT / "c
         "format": "nt132-bookinfo-preparation-v1", "created": dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).isoformat(timespec="seconds"),
         "scope": "Local manifest preparation only; no cluster validation, apply or cloud changes",
         "namespace": namespace, "injection_baseline": "disabled", "istio_version": lock["istio_version"],
+        "access_log_sidecar": with_access_log,
         "source_lock_sha256": sha256((pathlib.Path(source) / "source-lock.json").read_bytes()),
         "sources": lock["files"],
         "outputs": {name: sha256((out / name).read_bytes()) for name in values},
@@ -164,8 +203,9 @@ def prepare(namespace="bookinfo", output=None, source=SOURCE, versions=ROOT / "c
                          "image": item["spec"]["template"]["spec"]["containers"][0]["image"],
                          "resources": item["spec"]["template"]["spec"]["containers"][0]["resources"]}
                         for item in values["workloads.json"]["items"] if item["kind"] == "Deployment"],
-        "notes": ["Only apply namespace-baseline.json and workloads.json in the agreed cloud session, not this report.",
-                  "Calico-only deployment: no Istio injection; productpage NodePort 30080 targets application port 9080.",
+        "notes": ["Apply resources/patches in the agreed cloud session following the runbook; preparation.json is not a Kubernetes resource.",
+                  "No Istio injection; productpage targetPort is 9081 with --with-access-log, otherwise 9080.",
+                  "With access logging, apply the ConfigMap and usecases/uc05-cronjob.yaml before enabling the sidecar.",
                   "Release the old gateway NodePort before migration; do not apply during an active scale experiment.",
                   "Resource values are lab starting points; measure RAM/startup and include system resources.",
                   "A health probe does not replace a successful business request or EndpointSlice evidence."]}
@@ -176,6 +216,7 @@ def prepare(namespace="bookinfo", output=None, source=SOURCE, versions=ROOT / "c
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--namespace", default="bookinfo")
+    parser.add_argument("--with-access-log", action="store_true", help="Add the UC05 logging sidecar and targetPort 9081")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--output", type=pathlib.Path, help="New directory only; default .generated/bookinfo-*")
     mode.add_argument("--check", action="store_true", help="Verify locked source and planned baseline in memory without writing output")
@@ -183,10 +224,10 @@ def main(argv=None):
     try:
         if args.check:
             manifest, lock = load_source()
-            resources(args.namespace, manifest)
+            resources(args.namespace, manifest, args.with_access_log)
             print("Verified 14 Bookinfo resources for Istio " + lock["istio_version"] + "; baseline only, not cloud acceptance")
         else:
-            print(prepare(args.namespace, args.output))
+            print(prepare(args.namespace, args.output, with_access_log=args.with_access_log))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print("ERROR: " + str(exc), file=sys.stderr)

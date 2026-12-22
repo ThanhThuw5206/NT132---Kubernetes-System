@@ -8,7 +8,7 @@ Cụm kubeadm ba VM Compute Engine, mạng Calico, quản trị Rancher. **Giữ
 | UC02 | Restart container, tạo lại Pod | TV2 |
 | UC03 | HPA theo CPU, metrics-server | TV2 |
 | UC04 | PostgreSQL StatefulSet, PVC/PV, local-path | TV3 |
-| UC05 | CronJob tạo Job báo cáo ngày hôm trước | TV3 |
+| UC05 | Sidecar thu log; CronJob báo cáo truy cập ngày hôm trước | TV3 |
 
 ## Tài liệu và trạng thái
 
@@ -20,9 +20,11 @@ Cụm kubeadm ba VM Compute Engine, mạng Calico, quản trị Rancher. **Giữ
 
 ## Kiến trúc và source
 
-productpage trong bookinfo dùng Service NodePort 30080, port/targetPort 9080, externalTrafficPolicy Cluster. Cloud LB tùy chọn tiếp tục TCP 30080 đến hai worker. Rancher dùng Traefik/CA/hostname riêng qua tunnel. PostgreSQL/CronJob nằm trong shop-db; không chèn proxy. metrics-server và local-path-provisioner là điều kiện cho UC03/UC04.
+productpage dùng NodePort 30080, Service port 9080, externalTrafficPolicy Cluster. Khi bật UC05, targetPort là 9081 của sidecar ghi log, chuyển tiếp tới ứng dụng 9080; baseline chưa bật UC05 vẫn target 9080. Cloud LB tùy chọn tiếp tục TCP 30080 đến hai worker. Rancher dùng Traefik/CA/hostname riêng qua tunnel. PostgreSQL UC04 nằm trong shop-db; sidecar/receiver/PVC/CronJob UC05 nằm trong bookinfo. Không có Istio. HPA đo riêng CPU container productpage; local-path cấp PVC cho UC04 và nơi lưu log UC05.
 
 Source Bookinfo upstream được ghim release/hash/license trong apps/bookinfo/source-lock.json. ISTIO_VERSION và tên registry.istio.io chỉ ghi nguồn gốc mẫu ứng dụng, không yêu cầu cài service mesh. scripts/prepare-bookinfo.py xác minh hash rồi sinh workload không proxy; xem runbook trước khi apply lên cụm đang có.
+
+UC05 sidecar đã được triển khai và kiểm chứng cloud, gồm hồi quy UC01–UC03; xem [kết quả TV3](docs/evidence/TV3-status.md) và [runbook](docs/tv3-runbook.md). Dữ liệu/cấu hình proxy cũ được giữ để rollback. Kết quả doanh thu cũ là lịch sử, không thay bằng chứng truy cập mới.
 
 scripts/11-migrate-calico-only.sh chuyển cụm đã cài mesh, lưu snapshot và kiểm đường web trước khi gỡ. scripts/05-install-istio.sh và 07-install-observability.sh đã vô hiệu hóa. Những cấu hình mesh/observability còn trong repo là lịch sử, không thuộc luồng triển khai hiện tại. Lịch sử đầy đủ nằm trong Git.
 

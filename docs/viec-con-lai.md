@@ -1,8 +1,8 @@
 # Việc còn lại của các thành viên — NT132 (5 UC chức năng lõi Kubernetes)
 
-> Cập nhật **04/12/2026** (phần TV3). Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
+> Phần TV3 theo phiên cloud mới tại [TV3-status](evidence/TV3-status.md). Định hướng: 5 UC test **chức năng lõi của Kubernetes** (không còn mesh/security).
 >
-> **✅ Về kỹ thuật: cả 5 UC đã chạy ĐẠT trên cụm thật.** Việc còn lại chủ yếu là **ký chéo + báo cáo/slide + dọn điều kiện nền cho cụm tái dựng được.**
+> **UC05 sidecar đã triển khai và kiểm chứng cloud; hồi quy UC01–UC03 đạt, UC04 giữ dữ liệu.** Còn xác nhận cá nhân/ký chéo độc lập. Không dùng kết quả báo cáo doanh thu cũ thay bằng chứng truy cập mới.
 
 ## Tình trạng 5 UC
 
@@ -12,9 +12,9 @@
 | UC02 | Self-healing | TV2 | ✅ Đạt | [evidence/TV2-UC02-self-healing.md](evidence/TV2-UC02-self-healing.md) |
 | UC03 | HPA autoscaling | TV2 | ✅ Đạt | [evidence/TV2-UC03-hpa.md](evidence/TV2-UC03-hpa.md) |
 | UC04 | StatefulSet + PVC | TV3 | ✅ Đạt* | [evidence/TV3-UC04-postgres.md](evidence/TV3-UC04-postgres.md) |
-| UC05 | CronJob | TV3 | ✅ Đạt* | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
+| UC05 | Sidecar + CronJob báo cáo truy cập | TV3 | Đạt kỹ thuật, chờ ký chéo | [evidence/TV3-UC05-cronjob.md](evidence/TV3-UC05-cronjob.md) |
 
-\* UC04/UC05 chạy hộ trên cụm ngày 03/12; **TV3 đã chạy lại bằng Codex ngày 04/12; chờ xác nhận cá nhân và ký chéo** (xem dưới).
+\* UC04/UC05 có bằng chứng lịch sử ngày 03–04/12. Bản UC05 sidecar mới đã chạy cloud qua Codex trong phiên TV3, kèm hồi quy; xem TV3-status. Chờ xác nhận cá nhân và ký chéo, không tự ký thay thành viên.
 
 ---
 
@@ -45,6 +45,15 @@
 - [x] Hồi quy các UC sau khi bỏ mesh; kết quả tại [TV3-status](evidence/TV3-status.md).
 - [ ] Cá nhân TV3 xác nhận lần chạy; TV1/TV2 ký chéo độc lập trên kiến trúc mới. Log Codex không thay chữ ký.
 - Slide UC04/UC05: bỏ qua theo yêu cầu, không đánh dấu đã làm.
+
+UC05 sidecar — kết quả phiên mới, riêng với lịch sử doanh thu phía trên:
+
+- [x] Sửa source, manifest, bộ kiểm chứng và hướng dẫn theo log GET /productpage; giữ riêng UC04.
+- [x] Triển khai receiver/PVC/sidecar; Service chọn productpage và targetPort 9081; hai CronJob cũ đã suspend.
+- [x] SC01/CJ01–CJ03, log sau khi thay Pod receiver và sau rollout/HPA đạt; đã lưu bằng chứng thật.
+- [x] Hồi quy UC01–UC03; HPA 1 → 5 → 1, chính sách ban đầu được phục hồi với ContainerResource.
+- [x] Giữ proxy cũ ở 0 replica, dữ liệu/PVC và snapshot cấu hình để rollback; cả ba VM đã TERMINATED.
+- [ ] Xác nhận cá nhân và kiểm tra chéo độc lập cho phiên sidecar mới.
 
 ---
 

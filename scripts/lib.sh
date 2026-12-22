@@ -8,9 +8,8 @@ need() { command -v "$1" >/dev/null || die "Missing command: $1"; }
 cluster_ready() {
   need kubectl
   kubectl get --raw=/readyz >/dev/null
-  local actual
-  actual="$(kubectl get node cp-01 -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')"
-  [[ "$actual" == "10.20.0.10" ]] || die "Wrong cluster: cp-01 must have InternalIP 10.20.0.10."
+  # GCE can register FQDN names; resolve the three lab nodes by reserved InternalIP.
+  lab_nodes
 }
 lab_nodes() {
   need python3

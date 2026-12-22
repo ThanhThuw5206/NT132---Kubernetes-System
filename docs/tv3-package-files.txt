@@ -5,6 +5,7 @@ README.md
 config/versions.env
 config/application.example.json
 apps/bookinfo/README.md
+apps/bookinfo/access_log.py
 apps/bookinfo/application.bookinfo.json
 apps/bookinfo/service-inventory.md
 apps/bookinfo/source-lock.json
@@ -60,6 +61,7 @@ scripts/11-migrate-calico-only.sh
 scripts/verify-tv3-usecases.py
 scripts/tv1-crosscheck.sh
 tests/test_tv3_usecases.py
+tests/test_access_log.py
 usecases/README.md
 usecases/uc01-rolling-update-patch.yaml
 usecases/uc03-hpa.yaml
@@ -73,3 +75,5 @@ scripts/07-install-observability.sh
 mesh/istio/README.md
 observability/README.md
 usecases/diagrams/deployment-architecture.puml
+usecases/diagrams/use-case-diagram.puml
+usecases/diagrams/README.md

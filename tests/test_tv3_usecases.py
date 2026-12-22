@@ -17,22 +17,20 @@ BASH = shutil.which('bash') or ('C:/Program Files/Git/bin/bash.exe' if os.name =
 
 class ReportChecks(unittest.TestCase):
     def test_parse_actual_report_and_reject_non_results(self):
-        self.assertEqual(checks.report_row('header\n2026-12-03 | 3 | 435000\n(1 row)')[1:], (3, 435000))
-        for text in ('ERROR: connection failed', 'ngay | so_don | doanh_thu', '2026-02-30 | 3 | 1'):
+        report = {'date': '2026-12-21', 'scope': 'GET /productpage', 'total_requests': 5}
+        self.assertEqual(checks.report_row('header\n' + json.dumps(report)), report)
+        for text in ('ERROR: connection failed', 'ngay | so_don | doanh_thu',
+                     '{"date":"2026-02-30","scope":"GET /productpage","total_requests":1}'):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 checks.report_row(text)
 
-    @unittest.skipUnless(BASH, 'bash required')
-    def test_database_error_cannot_print_completion_or_exit_success(self):
-        source = (ROOT / 'usecases/uc05-cronjob.yaml').read_text(encoding='utf-8')
-        body = source.split('                - |\n', 1)[1]
-        body = '\n'.join(line[18:] for line in body.splitlines())
-        prefix = 'psql() { echo "mock database failure" >&2; return 2; }\n'
-        result = subprocess.run([BASH], input=prefix + body, text=True, encoding='utf-8', capture_output=True, timeout=15,
-                                env=dict(os.environ, POSTGRES_USER='shop', POSTGRES_PASSWORD='dummy', POSTGRES_DB='shop'))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('mock database failure', result.stderr)
-        self.assertNotIn('Hoàn tất báo cáo.', result.stdout)
+    def test_report_job_overrides_env_without_duplicate_names(self):
+        job = {'spec': {'template': {'spec': {'containers': [{'env': [
+            {'name': 'LOG_STORE_URL', 'value': 'http://store'}]}]}}}}
+        checks.set_report_env(job, LOG_STORE_URL='http://127.0.0.1:1', REPORT_DATE='2026-12-21')
+        env = job['spec']['template']['spec']['containers'][0]['env']
+        self.assertEqual(len(env), 2)
+        self.assertEqual({e['name']: e['value'] for e in env}['LOG_STORE_URL'], 'http://127.0.0.1:1')
 
 
 class MigrationGuardChecks(unittest.TestCase):

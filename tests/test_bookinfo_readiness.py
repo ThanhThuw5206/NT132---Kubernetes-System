@@ -33,6 +33,15 @@ def pods(mode="mesh", native=False):
 
 
 class BookinfoReadinessTests(unittest.TestCase):
+    def test_baseline_allows_logging_sidecar_without_istio(self):
+        payload = pods(mode='baseline')
+        pod = next(pod for pod in payload['items'] if pod['metadata']['labels']['app'] == 'productpage')
+        pod['spec']['initContainers'] = [{'name': 'access-logger', 'restartPolicy': 'Always'}]
+        pod['status']['initContainerStatuses'] = [{'name': 'access-logger', 'ready': True}]
+        self.assertTrue(readiness.evaluate(payload, baseline=True)['ready'])
+        pod['status']['conditions'][0]['status'] = 'False'
+        self.assertFalse(readiness.evaluate(payload, baseline=True)['ready'])
+
     def test_regular_and_native_proxy_pass_without_fixed_container_count(self):
         for native in (False, True):
             with self.subTest(native=native):

@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-Giữ Calico; bỏ Istio/Kiali và addon Prometheus mesh. TV3 phụ trách StatefulSet/PVC và CronJob. [Báo cáo và ôn bảo vệ](tv3-bao-cao.md), [bàn giao](tv3-handover.md), [kết quả](evidence/TV3-status.md). Không làm slide trong đợt này.
+Giữ Calico; bỏ Istio/Kiali và addon Prometheus mesh. UC04 giữ PostgreSQL/PVC; UC05 dùng sidecar ghi nhận truy cập Bookinfo và CronJob báo cáo. [Báo cáo và ôn bảo vệ](tv3-bao-cao.md), [bàn giao](tv3-handover.md), [kết quả](evidence/TV3-status.md). UC05 đã được triển khai và kiểm chứng trên cloud, gồm hồi quy UC01–UC03; chờ xác nhận cá nhân và ký chéo độc lập. Các bước dưới dùng để tái hiện.
 
 ## Kiểm tra laptop
 
@@ -45,10 +45,108 @@ kubectl apply -f usecases/uc04-postgres-statefulset.yaml
 kubectl -n shop-db rollout status statefulset/postgres --timeout=300s
 kubectl -n shop-db exec postgres-0 -- psql -X -v ON_ERROR_STOP=1 -U shop -d shop -c "CREATE TABLE IF NOT EXISTS sales(id serial primary key, item text, amount numeric, created_at timestamptz default now());"
 kubectl -n shop-db exec postgres-0 -- psql -X -v ON_ERROR_STOP=1 -U shop -d shop -c "INSERT INTO sales(item,amount) SELECT 'initial-book',120000 WHERE NOT EXISTS (SELECT 1 FROM sales WHERE item='initial-book');"
-kubectl apply -f usecases/uc05-cronjob.yaml
 ```
 
 Không apply lại replica trong lúc demo. Với DB có sẵn, không apply Secret mẫu để đổi mật khẩu. Không chuyển PostgreSQL sang node khác chỉ để khớp tên thành viên vì local-path gắn với node lưu dữ liệu.
+
+## UC05 — Bật sidecar trên Bookinfo đã có
+
+### Nếu cụm đang dùng proxy bookinfo-visits
+
+Nhánh bookinfo-visit-report có thể đã đổi selector Service productpage sang app=bookinfo-visits,
+thêm proxy riêng và ghi public.bookinfo_page_views vào PostgreSQL. Đây là cách triển khai khác;
+không chỉ đổi targetPort sang 9081 khi selector vẫn trỏ proxy cũ. Cần thống nhất với nhóm trước khi đổi.
+
+Khi đã chọn sidecar, lưu Service, Deployment productpage/bookinfo-visits, ConfigMap mà proxy tham chiếu,
+HPA và CronJob cũ vào thư mục backup riêng có quyền 0700 trên cp-01. Giữ bản backup trên đĩa và tải
+bằng chứng về laptop. Không xuất Secret vận hành vào Git. Ghi nhận dữ liệu sales và bookinfo_page_views
+trước khi đổi để so sánh sau; không xóa bảng, role, Secret hoặc PVC cũ.
+
+Tạm lưu/dừng HPA trong buổi kiểm chứng có kiểm soát. Sau khi sidecar Ready, đổi selector Service
+thành app=productpage cùng targetPort 9081. Chỉ khi cả hai worker trả website đúng mới scale proxy
+bookinfo-visits về 0, giữ Deployment/ConfigMap để rollback. Sau kiểm thử, phục hồi chính sách HPA
+ban đầu, đổi metric CPU sang ContainerResource cho container productpage và giữ các giới hạn/target
+cũ. Tạm dừng CronJob doanh thu/lượt truy cập cũ khi daily-access-report đã hoạt động.
+
+Rollback dùng đúng snapshot Service (selector và ports), template/image/replica productpage, số replica
+proxy và HPA/CronJob cũ. Bật lại proxy cũ, đợi Ready rồi mới đổi đường web về; sau đó phục hồi template
+ứng dụng và các chính sách từ snapshot. Giữ dữ liệu log mới và
+dữ liệu PostgreSQL cũ. Không chạy đồng thời hai bộ báo cáo như thể cùng một nguồn số liệu.
+
+Phiên chuyển đổi đã lưu snapshot trên cp-01 tại /var/backups/nt132-uc05/20261221T182044Z (0700).
+Proxy cũ đang 0 replica; dữ liệu PostgreSQL và các cấu hình cũ vẫn được giữ. Không chạy installer
+bookinfo-visits từ nhánh cũ lên cụm đã chuyển đổi, vì nó sẽ đổi đường web về mô hình proxy riêng.
+
+### Cài receiver và thêm sidecar
+
+Thực hiện trong phiên cloud được thống nhất; Kubernetes >=1.33 (cụm lab dùng 1.35), namespace bookinfo,
+local-path và Bookinfo phải sẵn sàng. Không có thí nghiệm rollout/HPA đang chạy. Source mới phải có
+`apps/bookinfo/access_log.py`. Các lệnh dưới không tạo hay sửa bảng PostgreSQL của UC04.
+
+```bash
+GEN=$(python3 scripts/prepare-bookinfo.py --with-access-log)
+kubectl apply -f "$GEN/access-log-configmap.json"
+kubectl apply -f usecases/uc05-cronjob.yaml
+# Nạp lại code nếu receiver đã được triển khai từ phiên trước.
+kubectl -n bookinfo rollout restart deployment/access-log-store
+kubectl -n bookinfo rollout status deployment/access-log-store --timeout=300s
+kubectl -n bookinfo patch deployment productpage-v1 --type=strategic --patch-file "$GEN/access-log-patch.json"
+kubectl -n bookinfo rollout status deployment/productpage-v1 --timeout=300s
+# Chỉ chuyển cổng Service sau khi tất cả Pod ứng dụng đã có sidecar sẵn sàng.
+kubectl -n bookinfo patch service productpage --type=strategic -p '{"spec":{"selector":{"app":"productpage"},"ports":[{"port":9080,"targetPort":9081}]}}'
+kubectl -n bookinfo get service productpage
+kubectl -n bookinfo get pvc access-log-data
+kubectl -n bookinfo get pods -o json | python3 scripts/check-bookinfo-pods.py --baseline
+```
+
+Patch chỉ thêm sidecar/volume/annotation, giữ image và số replica hiện tại của ứng dụng. Không apply
+lại toàn bộ workloads.json lên cụm đang chạy thí nghiệm. Nếu dựng Bookinfo mới hoàn toàn, bản
+`workloads.json` sinh với `--with-access-log` đã có sidecar/targetPort; apply ConfigMap và manifest UC05
+trước khi apply workload. Manifest UC05 hiện dùng namespace bookinfo cố định.
+
+Nếu còn CronJob doanh thu cũ, tạm dừng nó, giữ tài nguyên và bằng chứng lịch sử:
+
+```bash
+for OLD_REPORT in daily-sales-report daily-bookinfo-visits; do
+  if kubectl -n shop-db get cronjob "$OLD_REPORT" >/dev/null 2>&1; then
+    kubectl -n shop-db patch cronjob "$OLD_REPORT" --type=merge -p '{"spec":{"suspend":true}}'
+  fi
+done
+```
+
+Luồng truy cập: NodePort 30080 → Service 9080 → sidecar 9081 → productpage 9080. Chỉ đếm yêu cầu
+`GET /productpage`; không đếm health check, static, người dùng duy nhất, truy cập thẳng Pod port 9080,
+hay lưu cookie/query/IP. Sidecar không phải Istio: đó là init container `access-logger` với
+`restartPolicy: Always`, khởi động trước và dừng sau container ứng dụng. HPA UC03 đo riêng CPU
+container productpage qua `ContainerResource`; khi bật lại HPA phải apply manifest UC03 mới.
+
+Sidecar chuyển từng đợt sự kiện tới receiver nội bộ. Receiver lưu SQLite trên PVC access-log-data,
+gom các replica của productpage, chống đếm trùng theo event ID. Không gắn một PVC local-path vào
+tất cả replica ứng dụng. Bộ đệm chưa gửi nằm trong emptyDir của từng Pod; nếu receiver ngừng lâu
+và Pod bị xóa/VM hỏng trước khi gửi xong thì có thể mất các sự kiện đó. PVC receiver cũng phụ thuộc
+node/ổ đĩa, chưa có HA, backup hay dọn log tự động. Theo dõi dung lượng PVC trong phiên lab.
+
+CronJob daily-access-report chạy 01:00 Asia/Ho_Chi_Minh; mặc định lấy ngày hôm trước, in JSON ra log
+với total_requests, successful_requests (HTTP 2xx/3xx), client_errors (4xx), server_errors (5xx), per_pod.
+Ngày không có sự kiện cho kết quả 0. Các lượt tạo báo cáo không ghi thêm sự kiện nên chạy lại không
+nhân đôi số liệu. Nếu cluster tắt qua giờ chạy, deadline 1 giờ không đảm bảo chạy bù mọi ngày;
+có thể đặt REPORT_DATE=YYYY-MM-DD cho một Job riêng khi dữ liệu ngày đó còn trong receiver.
+Lịch sử PostgreSQL của proxy cũ được giữ riêng, không nhập/trộn tự động vào báo cáo sidecar mới.
+
+```bash
+curl -fsS http://10.20.0.11:30080/productpage >/dev/null
+kubectl -n bookinfo create job --from=cronjob/daily-access-report access-report-manual-001
+kubectl -n bookinfo wait --for=condition=complete job/access-report-manual-001 --timeout=150s
+kubectl -n bookinfo logs job/access-report-manual-001
+```
+
+Job trên báo cáo ngày hôm trước; yêu cầu curl vừa tạo thuộc hôm nay. Muốn đối chiếu ngay với truy cập
+vừa tạo, dùng SC01/CJ01 trong bộ kiểm chứng dưới: Job thử đặt REPORT_DATE theo hôm nay và có nhãn
+lượt kiểm tra riêng. Không thay ngày của CronJob gốc chỉ để có số liệu khác 0 khi demo.
+
+Nếu cần trở về đường web cũ, patch targetPort của Service thành 9080 trước; giữ PVC log. Các lệnh
+rollout/rollback UC01 phải dùng revision đã có sidecar nếu Service vẫn trỏ 9081. Không chạy lại script
+migration Istio để bật UC05: migration cũ đưa Service về targetPort 9080 và sẽ bỏ qua logger.
 
 ## Kiểm chứng và dọn
 
@@ -56,9 +154,18 @@ Không apply lại replica trong lúc demo. Với DB có sẵn, không apply Sec
 python3 scripts/verify-tv3-usecases.py --output .generated/tv3-uc04-uc05-LUOT_MOI
 ```
 
-Output phải chưa tồn tại; bảng sales có ít nhất một dòng. ST01/ST02 so sánh Pod UID, PVC/PV và fingerprint dữ liệu. CJ01 kiểm báo cáo đúng ngày hôm trước theo giờ Việt Nam; CJ02 dùng CronJob tên riêng mỗi phút, đợi controller tạo Job và kiểm owner UID/scheduled timestamp; CJ03 xác minh lỗi DB làm Job Failed. Job Failed của đối chứng là kỳ vọng.
+Output phải chưa tồn tại; bảng sales UC04 có ít nhất một dòng và UC05 đã triển khai theo phần trên.
+ST01/ST02 so sánh Pod UID, PVC/PV và fingerprint dữ liệu PostgreSQL. SC01 gửi 5 yêu cầu thật tới
+productpage và 2 health check, kiểm receiver chỉ đếm 5. CJ01 tạo Job báo cáo hôm nay với nhãn lượt
+kiểm tra để đối chiếu chính xác 5 yêu cầu. CJ02 dùng CronJob tên riêng mỗi phút, đợi controller tạo
+Job, kiểm owner UID/scheduled timestamp và báo cáo ngày hôm trước. CJ03 dùng receiver URL lỗi,
+Job phải Failed, không in hoàn tất. Lọc ngày quanh 00:00 Việt Nam và gửi lại không đếm trùng được
+kiểm thử bằng fixtures trên laptop; không dùng fixtures đó làm bằng chứng truy cập thật trên cloud.
 
-Giữ result.json, storage.json và log thật. Bộ chạy xóa đúng dữ liệu/tài nguyên có nhãn lượt riêng, kiểm fingerprint trở lại ban đầu, giữ DB/PVC và CronJob gốc. Không tự ký thay TV1/TV2 hoặc chủ tài khoản.
+Giữ result.json, storage.json, sidecar-http.json và log thật. Bộ chạy chỉ xóa Job/CronJob thử có đúng
+UID/nhãn của lượt, kiểm PostgreSQL không đổi, giữ PVC/CronJob gốc. Sự kiện truy cập thật của lượt
+thử được giữ trong log, có run_id để phân biệt. Dọn Job access-report-manual-001 riêng nếu đã tạo
+bằng ví dụ thủ công. Không xóa PVC khi kết thúc lab. Không tự ký thay TV1/TV2 hoặc chủ tài khoản.
 
 ## Website và kết thúc
 

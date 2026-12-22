@@ -23,7 +23,7 @@ cleanup() {
   trap - EXIT
   k -n bookinfo delete -f usecases/uc03-load-generator.yaml --ignore-not-found || true
   k -n bookinfo delete -f usecases/uc03-hpa.yaml --ignore-not-found || true
-  if [[ -n "${JOB:-}" ]]; then k -n shop-db delete job "$JOB" --ignore-not-found || true; fi
+  if [[ -n "${JOB:-}" ]]; then k -n bookinfo delete job "$JOB" --ignore-not-found || true; fi
   k -n bookinfo set image deploy/productpage-v1 "productpage=$ORIGINAL_IMAGE" || true
   k -n bookinfo scale deploy/productpage-v1 --replicas="$ORIGINAL_REPLICAS" || true
   k -n bookinfo patch deploy productpage-v1 --type=merge \
@@ -68,6 +68,9 @@ k -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
 k -n bookinfo get pods -l app=productpage -o wide
 
 section 'HPA01 scale up'
+k -n bookinfo scale deploy/productpage-v1 --replicas=1
+k -n bookinfo rollout status deploy/productpage-v1 --timeout=300s
+[[ "$(k -n bookinfo get deploy productpage-v1 -o jsonpath='{.spec.replicas}')" == 1 ]] || die 'HPA baseline must be one replica'
 k -n bookinfo apply -f usecases/uc03-hpa.yaml
 k -n bookinfo get hpa productpage
 k -n bookinfo apply -f usecases/uc03-load-generator.yaml
@@ -106,12 +109,12 @@ echo "count after=$AFTER volume=$PVC_AFTER"
 [[ "$BEFORE" == "$AFTER" && "$PVC_BEFORE" == "$PVC_AFTER" ]] || die 'ST01/ST02 failed'
 k -n shop-db get pvc,pod -o wide
 
-section 'CJ01 and CJ02 scheduled job'
-k -n shop-db get cronjob daily-sales-report -o wide
-k -n shop-db get cronjob daily-sales-report -o jsonpath='{.spec.schedule}{" "}{.spec.timeZone}{"\n"}'
+section 'CJ01 access report (manual); CJ02 scheduling needs verify-tv3-usecases.py'
+k -n bookinfo get cronjob daily-access-report -o wide
+k -n bookinfo get cronjob daily-access-report -o jsonpath='{.spec.schedule}{" "}{.spec.timeZone}{"\n"}'
 JOB="tv1-crosscheck-$(date +%s)"
-k -n shop-db create job --from=cronjob/daily-sales-report "$JOB"
-k -n shop-db wait --for=condition=complete "job/$JOB" --timeout=180s
-k -n shop-db logs "job/$JOB"
-k -n shop-db delete job "$JOB"
+k -n bookinfo create job --from=cronjob/daily-access-report "$JOB"
+k -n bookinfo wait --for=condition=complete "job/$JOB" --timeout=180s
+k -n bookinfo logs "job/$JOB"
+k -n bookinfo delete job "$JOB"
 section 'Complete'

@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
-"""Run TV3 storage/scheduled-report checks on the lab; retain evidence, remove owned test data."""
+"""Run TV3 storage/access-report checks; retain evidence and HTTP events, remove owned demo jobs."""
 import argparse
 import copy
 import datetime as dt
-import decimal
-import hashlib
 import json
 import pathlib
 import subprocess
 import time
+import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def report_row(output):
     for line in output.splitlines():
-        fields = [part.strip() for part in line.split('|')]
-        if len(fields) == 3:
-            try:
-                return (dt.date.fromisoformat(fields[0]).isoformat(), int(fields[1]), decimal.Decimal(fields[2]))
-            except (ValueError, decimal.InvalidOperation):
-                pass
-    raise ValueError('Report has no valid date/count/amount row')
+        try:
+            value = json.loads(line)
+            dt.date.fromisoformat(value['date'])
+            if value['scope'] == 'GET /productpage' and type(value['total_requests']) is int:
+                return value
+        except (ValueError, KeyError, TypeError):
+            pass
+    raise ValueError('Report has no valid access report JSON row')
+
+
+def set_report_env(job, **values):
+    container = job['spec']['template']['spec']['containers'][0]
+    current = {entry['name']: entry for entry in container.get('env', [])}
+    current.update({name: {'name': name, 'value': value} for name, value in values.items()})
+    container['env'] = list(current.values())
 
 
 def main():
@@ -30,11 +37,10 @@ def main():
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    run = 'tv3-' + dt.datetime.now(dt.timezone.utc).strftime('%m%d%H%M%S')
+    run = 'tv3-' + dt.datetime.now(dt.timezone.utc).strftime('%m%d%H%M%S') + '-' + uuid.uuid4().hex[:8]
     result = {'run': run, 'started_utc': dt.datetime.now(dt.timezone.utc).isoformat(),
               'executor': 'Codex in TV3 session; personal and independent sign-off pending', 'checks': {}}
     owned = []
-    seeded = False
     baseline = None
 
     def save(name, data):
@@ -61,25 +67,25 @@ def main():
     def fingerprint():
         return pg("SELECT count(*) || '|' || md5(coalesce(string_agg(row_to_json(s)::text, ',' ORDER BY id),'')) FROM sales s;")
 
-    def create(resource):
+    def create(resource, namespace='bookinfo'):
         resource = copy.deepcopy(resource)
         metadata = resource['metadata']
         metadata.setdefault('labels', {})['nt132.lab/tv3-run'] = run
         for key in ('uid', 'resourceVersion', 'creationTimestamp', 'managedFields', 'generation', 'ownerReferences'):
             metadata.pop(key, None)
         resource.pop('status', None)
-        made = json.loads(k('-n', 'shop-db', 'create', '-f', '-', '-o', 'json', payload=resource))
-        owned.append((made['kind'].lower(), made['metadata']['name'], made['metadata']['uid']))
+        made = json.loads(k('-n', namespace, 'create', '-f', '-', '-o', 'json', payload=resource))
+        owned.append((namespace, made['kind'].lower(), made['metadata']['name'], made['metadata']['uid']))
         return made
 
     def await_job(name, expect_failure=False):
         deadline = time.monotonic() + 160
         while time.monotonic() < deadline:
-            job = obj('-n', 'shop-db', 'get', 'job', name)
+            job = obj('-n', 'bookinfo', 'get', 'job', name)
             conditions = {c['type']: c['status'] for c in job.get('status', {}).get('conditions', [])}
             if conditions.get('Complete') == 'True' or conditions.get('Failed') == 'True':
                 save(name + '.json', job)
-                logs = k('-n', 'shop-db', 'logs', 'job/' + name, '--all-containers=true')
+                logs = k('-n', 'bookinfo', 'logs', 'job/' + name, '--all-containers=true')
                 (out / (name + '.log')).write_text(logs, encoding='utf-8')
                 assert (conditions.get('Failed') == 'True') == expect_failure, 'Unexpected Job outcome: ' + name
                 return logs
@@ -120,29 +126,60 @@ def main():
         result['checks']['ST02_same_pvc_and_volume'] = True
         print('ST01/ST02 PASS', flush=True)
 
-        k('apply', '-f', str(ROOT / 'usecases/uc05-cronjob.yaml'))
-        cron = obj('-n', 'shop-db', 'get', 'cronjob', 'daily-sales-report')
+        k('-n', 'bookinfo', 'rollout', 'status', 'deployment/access-log-store', '--timeout=180s')
+        k('-n', 'bookinfo', 'rollout', 'status', 'deployment/productpage-v1', '--timeout=180s')
+        service = obj('-n', 'bookinfo', 'get', 'service', 'productpage')
+        assert service['spec']['ports'][0]['targetPort'] == 9081, 'Service bypasses the access sidecar'
+        product = obj('-n', 'bookinfo', 'get', 'deployment', 'productpage-v1')
+        assert any(c['name'] == 'access-logger' and c.get('restartPolicy') == 'Always'
+                   for c in product['spec']['template']['spec'].get('initContainers', [])), 'Missing native logging sidecar'
+        code = obj('-n', 'bookinfo', 'get', 'configmap', 'uc05-access-log')
+        assert code['data']['access_log.py'] == (ROOT / 'apps/bookinfo/access_log.py').read_text(encoding='utf-8'), 'Receiver runtime differs from local source'
+        cron = obj('-n', 'bookinfo', 'get', 'cronjob', 'daily-access-report')
         assert cron['spec']['schedule'] == '0 1 * * *' and cron['spec']['timeZone'] == 'Asia/Ho_Chi_Minh'
-        original_report = report_row(pg("SELECT current_date-1, count(*), coalesce(sum(amount),0) FROM sales WHERE created_at >= (current_date-1)::timestamptz AND created_at < current_date::timestamptz;"))
-        # Three yesterday records, plus today and two-days-ago controls. Remove only this run's rows.
-        pg("INSERT INTO sales(item,amount,created_at) VALUES " + ','.join(
-            "('%s-%s',%s,(current_date%s)::timestamptz + interval '12 hours')" % (run, suffix, amount, offset)
-            for suffix, amount, offset in [('book',120000,'-1'),('pen',15000,'-1'),('bag',300000,'-1'),('today',700000,''),('older',900000,'-2')]) + ';')
-        seeded = True
-        expected = (original_report[0], original_report[1] + 3, original_report[2] + decimal.Decimal(435000))
+        probe = '''import datetime as dt,json,sys,urllib.request
+zone=dt.timezone(dt.timedelta(hours=7))
+day=dt.datetime.now(zone).date().isoformat()
+opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+for path in ['/productpage']*5+['/health']*2:
+    request=urllib.request.Request('http://productpage:9080'+path,headers={'X-NT132-Test-Run':sys.argv[1]})
+    with opener.open(request,timeout=20) as response:
+        body=response.read()
+        assert response.status==200
+        if path=='/productpage': assert b'Reviewer1' in body and b'Reviewer2' in body
+assert day==dt.datetime.now(zone).date().isoformat(),'Run crossed Vietnam midnight; retry'
+print(json.dumps({'date':day,'requests':5}))'''
+        captured = json.loads(k('-n', 'bookinfo', 'exec', 'deployment/access-log-store', '-c', 'receiver',
+                                '--', 'python3', '-c', probe, run))
+        day = captured['date']
+        fetch = "import sys,json;sys.path.insert(0,'/opt/uc05');import access_log;print(json.dumps(access_log.daily_report('http://127.0.0.1:8080',sys.argv[1],sys.argv[2])))"
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            expected = json.loads(k('-n', 'bookinfo', 'exec', 'deployment/access-log-store', '-c', 'receiver',
+                                    '--', 'python3', '-c', fetch, day, run))
+            if expected['total_requests'] == 5:
+                break
+            time.sleep(2)
+        else:
+            raise TimeoutError('Sidecar did not deliver five real requests')
+        assert expected['successful_requests'] == 5 and expected['client_errors'] == expected['server_errors'] == 0
+        save('sidecar-http.json', expected)
+        result['checks']['SC01_real_http_capture_excludes_health'] = True
+        print('SC01 real HTTP capture PASS', flush=True)
         manual = {'apiVersion': 'batch/v1', 'kind': 'Job', 'metadata': {'name': run + '-manual'}, 'spec': copy.deepcopy(cron['spec']['jobTemplate']['spec'])}
         manual['spec']['backoffLimit'] = 0
+        set_report_env(manual, REPORT_DATE=day, REPORT_RUN_ID=run)
         made = create(manual)
-        assert report_row(await_job(made['metadata']['name'])) == expected, 'Daily filtering/report result mismatch'
-        result['checks']['CJ01_manual_job_and_daily_filter'] = True
+        assert report_row(await_job(made['metadata']['name'])) == expected, 'Access report mismatch'
+        result['checks']['CJ01_manual_job_real_access_report'] = True
         print('CJ01 PASS', flush=True)
 
         negative = copy.deepcopy(manual)
         negative['metadata']['name'] = run + '-negative'
-        negative['spec']['template']['spec']['containers'][0].setdefault('env', []).append({'name': 'POSTGRES_DB', 'value': 'tv3_missing_database'})
+        set_report_env(negative, LOG_STORE_URL='http://127.0.0.1:1')
         made = create(negative)
-        assert 'Hoàn tất báo cáo.' not in await_job(made['metadata']['name'], expect_failure=True), 'Failure was swallowed'
-        result['checks']['CJ03_database_error_fails_job'] = True
+        assert 'Hoàn tất báo cáo' not in await_job(made['metadata']['name'], expect_failure=True), 'Failure was swallowed'
+        result['checks']['CJ03_receiver_error_fails_job'] = True
         print('CJ03 negative control PASS', flush=True)
 
         scheduled = copy.deepcopy(cron)
@@ -152,14 +189,16 @@ def main():
         scheduled = create(scheduled)
         deadline = time.monotonic() + 125
         while time.monotonic() < deadline:
-            jobs = obj('-n', 'shop-db', 'get', 'jobs')['items']
+            jobs = obj('-n', 'bookinfo', 'get', 'jobs')['items']
             matches = [j for j in jobs if any(o.get('uid') == scheduled['metadata']['uid'] and o.get('controller') for o in j['metadata'].get('ownerReferences', []))]
             if matches:
                 job = matches[0]
                 save('scheduled-job.json', job)
                 assert job['metadata'].get('annotations', {}).get('batch.kubernetes.io/cronjob-scheduled-timestamp'), 'No controller schedule timestamp'
-                assert report_row(await_job(job['metadata']['name'])) == expected
-                fresh = obj('-n', 'shop-db', 'get', 'cronjob', scheduled['metadata']['name'])
+                daily = report_row(await_job(job['metadata']['name']))
+                assert daily['date'] == (dt.date.fromisoformat(day) - dt.timedelta(days=1)).isoformat()
+                assert daily['run_id'] == '', 'Scheduled report must include all access events'
+                fresh = obj('-n', 'bookinfo', 'get', 'cronjob', scheduled['metadata']['name'])
                 assert fresh.get('status', {}).get('lastScheduleTime'), 'CronJob never scheduled'
                 save('scheduled-cronjob.json', fresh)
                 break
@@ -173,22 +212,21 @@ def main():
         print('FAIL: ' + str(exc), flush=True)
     finally:
         cleanup_errors = []
-        for kind, name, uid in reversed(owned):
+        for namespace, kind, name, uid in reversed(owned):
             try:
-                actual = obj('-n', 'shop-db', 'get', kind, name)
+                actual = obj('-n', namespace, 'get', kind, name)
                 assert actual['metadata']['uid'] == uid and actual['metadata']['labels'].get('nt132.lab/tv3-run') == run
-                k('-n', 'shop-db', 'delete', kind, name, '--cascade=foreground', '--wait=true', '--timeout=90s')
+                k('-n', namespace, 'delete', kind, name, '--cascade=foreground', '--wait=true', '--timeout=90s')
             except Exception as exc:
                 cleanup_errors.append(str(exc))
-        if seeded:
+        if baseline is not None:
             try:
-                pg("DELETE FROM sales WHERE item LIKE '%s-%%';" % run)
-                assert fingerprint() == baseline, 'Test data cleanup changed existing data'
+                assert fingerprint() == baseline, 'Existing UC04 data changed'
             except Exception as exc:
                 cleanup_errors.append(str(exc))
         result['cleanup_errors'] = cleanup_errors
         result['finished_utc'] = dt.datetime.now(dt.timezone.utc).isoformat()
-        result['passed'] = len(result['checks']) == 5 and not result.get('error') and not cleanup_errors
+        result['passed'] = len(result['checks']) == 6 and not result.get('error') and not cleanup_errors
         save('result.json', result)
     return 0 if result['passed'] else 1
 
