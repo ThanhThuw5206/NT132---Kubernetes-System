@@ -49,6 +49,51 @@ kubectl -n shop-db exec postgres-0 -- psql -X -v ON_ERROR_STOP=1 -U shop -d shop
 
 Không apply lại replica trong lúc demo. Với DB có sẵn, không apply Secret mẫu để đổi mật khẩu. Không chuyển PostgreSQL sang node khác chỉ để khớp tên thành viên vì local-path gắn với node lưu dữ liệu.
 
+## Thử Calico Ingress Gateway cho Bookinfo
+
+Hai manifest đã được chuẩn bị trên máy. Khi có phiên thử cụm, dùng source ở root repo, với Calico đã cài qua Tigera Operator và Service `productpage` trong namespace `bookinfo` đã có endpoint. Gateway dùng HTTP qua `ClusterIP`, truy cập từ laptop bằng tunnel. NodePort `30080` vẫn dùng được song song.
+
+Trên cp-01, kiểm tra `kubectl get gatewayapi.operator.tigera.io default --ignore-not-found -o yaml`. Nếu đã có cấu hình, đối chiếu `spec.gatewayClasses` và giữ các lớp hiện có khi thêm `nt132-bookinfo`. Với cụm chưa bật Gateway API, chạy:
+
+```bash
+kubectl apply -f cluster/calico/gateway-api.yaml
+for crd in envoyproxies.gateway.envoyproxy.io gateways.gateway.networking.k8s.io httproutes.gateway.networking.k8s.io; do
+  kubectl wait --for=create "crd/$crd" --timeout=180s && \
+    kubectl wait --for=condition=Established "crd/$crd" --timeout=120s || break
+done
+```
+
+Sau khi cả ba CRD có `Established=True`, áp manifest Bookinfo. Operator cần đọc `EnvoyProxy` trong manifest này để tạo lớp `nt132-bookinfo`.
+
+```bash
+kubectl apply -f apps/bookinfo/calico-gateway.yaml
+kubectl wait --for=create gatewayclass/nt132-bookinfo --timeout=300s
+kubectl wait --for=condition=Accepted=True gatewayclass/nt132-bookinfo --timeout=300s
+kubectl -n bookinfo wait --for=condition=Programmed=True gateway/bookinfo --timeout=300s
+kubectl -n bookinfo describe httproute bookinfo
+```
+
+Kiểm tra route có `Accepted=True` và `ResolvedRefs=True` cho Gateway `bookinfo`. Tìm Service Envoy để mở port-forward trên cp-01:
+
+```bash
+kubectl -n bookinfo get svc -l gateway.envoyproxy.io/owning-gateway-namespace=bookinfo,gateway.envoyproxy.io/owning-gateway-name=bookinfo
+# Thay TEN_SERVICE_ENVOY bằng tên Service ClusterIP vừa tìm được.
+kubectl -n bookinfo port-forward --address=127.0.0.1 svc/TEN_SERVICE_ENVOY 8081:80
+```
+
+Mở tunnel SSH qua IAP với `-L 8081:127.0.0.1:8081` như [hướng dẫn mở tunnel](bat-tat-lab.md), rồi vào `http://localhost:8081/productpage`. Kiểm tra trang hiển thị đánh giá và tải được CSS. Route chuyển vào Service `productpage:9080`, qua sidecar `9081` khi UC05 bật.
+
+Khi UC05 đã bật, dùng terminal khác trên cp-01 để gửi một lượt qua gateway và đối chiếu báo cáo:
+
+```bash
+run="gateway-$(date +%s)"
+day="$(TZ=Asia/Ho_Chi_Minh date +%F)"
+curl -fsS -o /dev/null -w '%{http_code}\n' -H "X-NT132-Test-Run: $run" http://127.0.0.1:8081/productpage
+kubectl -n bookinfo exec deploy/access-log-store -- env REPORT_DATE="$day" REPORT_RUN_ID="$run" python3 /opt/uc05/access_log.py report
+```
+
+Kỳ vọng HTTP `200` và `successful_requests: 1`. Nếu receiver chưa nhận đợt log, đọc lại báo cáo sau vài giây.
+
 ## UC05 — Bật sidecar trên Bookinfo đã có
 
 ### Nếu cụm đang dùng proxy bookinfo-visits
