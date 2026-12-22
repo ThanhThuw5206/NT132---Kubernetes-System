@@ -1,5 +1,17 @@
 # Trạng thái TV3 — Calico, UC04 và UC05
 
+## Calico Ingress Gateway cho Bookinfo — 22/12/2026
+
+Triển khai commit `05aa8fb` từ nhánh `tv3/uc05-access-log-sidecar` trên cụm Google Cloud NT132. GatewayClass `nt132-bookinfo` có `Accepted=True`, Gateway `bookinfo` có `Programmed=True` và HTTPRoute có `Accepted=True`, `ResolvedRefs=True`.
+
+- Qua port-forward tới Service Envoy, `GET /productpage` trả HTTP 200 và có cả `Reviewer1`, `Reviewer2`.
+- UC05 ghi đúng một lượt thành công theo nhãn `gateway-1797952293`.
+- NodePort `30080` trên cả hai worker trả HTTP 200. UID và cấu hình của Service `productpage` được giữ nguyên.
+
+Xem [runbook mở đường qua gateway](../tv3-runbook.md#thử-calico-ingress-gateway-cho-bookinfo).
+
+Sau khi kiểm chứng ingress, nhóm áp [NetworkPolicy `ratings-from-reviews`](../../network/policies/bookinfo-ratings.yaml). Trước khi áp policy, Pod `productpage` gọi trực tiếp `ratings:9080` được HTTP 200. Sau khi áp, kết nối đó hết thời gian chờ, còn luồng qua gateway tới `reviews` vẫn nhận được hai mức đánh giá 5 và 4 sao từ `ratings`. Rancher Ready và `tigerastatus/gatewayapi` Available trong phiên thử.
+
 ## UC05 sidecar — đã triển khai và kiểm chứng trên cloud
 
 Phiên cloud: 2026-12-22T01:18:15+07:00 đến 01:36:25+07:00, theo session.json (Asia/Ho_Chi_Minh).

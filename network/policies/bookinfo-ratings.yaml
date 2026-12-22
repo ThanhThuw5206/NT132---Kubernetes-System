@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ratings-from-reviews
+  namespace: bookinfo
+spec:
+  podSelector:
+    matchLabels:
+      app: ratings
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: reviews
+      ports:
+        - protocol: TCP
+          port: 9080

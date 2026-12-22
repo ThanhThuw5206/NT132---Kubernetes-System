@@ -6,6 +6,7 @@ config/versions.env
 config/application.example.json
 apps/bookinfo/README.md
 apps/bookinfo/access_log.py
+apps/bookinfo/calico-gateway.yaml
 apps/bookinfo/application.bookinfo.json
 apps/bookinfo/service-inventory.md
 apps/bookinfo/source-lock.json
@@ -15,6 +16,9 @@ apps/bookinfo/upstream/LICENSE
 cluster/calico/README.md
 cluster/calico/installation.yaml
 cluster/calico/apiserver.yaml
+cluster/calico/gateway-api.yaml
+network/policies/bookinfo-ratings.yaml
+network/policies/README.md
 docs/application-handover.md
 docs/deploy-cloud.md
 docs/bat-tat-lab.md

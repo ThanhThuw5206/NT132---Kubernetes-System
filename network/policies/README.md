@@ -1,6 +1,15 @@
 # TV3 · Phạm vi NetworkPolicy cho Service đích
 
-Manifest thật được tạo bởi `python3 scripts/tv3.py render config/application.json` vào `.generated/tv3-*/network-policy.json`. Dùng thông số TV2 đã bàn giao; repo không chứa policy có tên ứng dụng đoán trước.
+Với Bookinfo trên cụm Calico, dùng `bookinfo-ratings.yaml`. Policy áp vào Pod `app=ratings` trong namespace `bookinfo` và chỉ cho Pod `app=reviews` cùng namespace vào TCP `9080`. Các luồng qua `productpage`, sidecar UC05 và Calico Gateway vẫn dùng cấu hình riêng của chúng.
+
+```bash
+kubectl apply -f network/policies/bookinfo-ratings.yaml
+kubectl -n bookinfo describe networkpolicy ratings-from-reviews
+```
+
+Kiểm tra từ trang Bookinfo rằng `reviews` vẫn lấy được số sao từ `ratings`. Kiểm tra đối chứng từ Pod `productpage`: kết nối tới `ratings:9080` phải bị chặn. Nếu một NetworkPolicy khác cũng chọn Pod `ratings`, kiểm tra các luật allow cộng gộp trước khi kết luận. Policy này lọc theo nhãn Pod và cổng TCP. Kiểm tra danh tính, HTTP method/path và mTLS thuộc lớp Istio cũ.
+
+Phần dưới mô tả thiết kế cũ có Istio. Renderer `python3 scripts/tv3.py render config/application.json` từng sinh `network-policy.json` cùng các manifest mesh.
 
 | Nguồn | Đích | Cổng | Ý định của luật |
 |---|---|---|---|
