@@ -1,0 +1,10 @@
+apiVersion: operator.tigera.io/v1
+kind: GatewayAPI
+metadata:
+  name: default
+spec:
+  gatewayClasses:
+    - name: nt132-bookinfo
+      envoyProxyRef:
+        name: bookinfo-clusterip
+        namespace: bookinfo

@@ -1,4 +1,4 @@
-> **Kiến trúc hiện tại giữ Calico, bỏ Istio/Kiali.** Website dùng productpage NodePort 30080 hoặc scripts/09-port-forward.sh app (8080 → 9080). Nội dung mesh/gateway phía dưới là lịch sử; xem [runbook TV3](../../docs/tv3-runbook.md).
+> **Kiến trúc hiện tại giữ Calico, bỏ Istio/Kiali.** Website dùng productpage NodePort 30080 hoặc `scripts/09-port-forward.sh app` (8080 → 9080). Cấu hình Calico Ingress Gateway cho Bookinfo được chuẩn bị riêng để thử qua tunnel; xem [runbook TV3](../../docs/tv3-runbook.md#thử-calico-ingress-gateway-cho-bookinfo).
 
 # Bookinfo · Ứng dụng nền cho các UC chức năng lõi Kubernetes (TV2)
 
